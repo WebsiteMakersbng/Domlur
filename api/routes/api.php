@@ -1,0 +1,211 @@
+<?php
+
+use App\Http\Controllers\Api\V1\Admin\CouponController;
+use App\Http\Controllers\Api\V1\Admin\ModerationController;
+use App\Http\Controllers\Api\V1\Admin\AuditLogController;
+use App\Http\Controllers\Api\V1\Admin\PmApplicationController;
+use App\Http\Controllers\Api\V1\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Api\V1\Admin\ReviewModerationController;
+use App\Http\Controllers\Api\V1\Admin\TenantKycController;
+use App\Http\Controllers\Api\V1\AnnouncementController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\PasswordAuthController;
+use App\Http\Controllers\Api\V1\ConversationController;
+use App\Http\Controllers\Api\V1\DocumentController;
+use App\Http\Controllers\Api\V1\FavoriteController;
+use App\Http\Controllers\Api\V1\LeadController;
+use App\Http\Controllers\Api\V1\LeaseController;
+use App\Http\Controllers\Api\V1\ListingController;
+use App\Http\Controllers\Api\V1\ListingTenantController;
+use App\Http\Controllers\Api\V1\MaintenanceTicketController;
+use App\Http\Controllers\Api\V1\MeController;
+use App\Http\Controllers\Api\V1\NotificationController;
+use App\Http\Controllers\Api\V1\PmApplicationSubmitController;
+use App\Http\Controllers\Api\V1\Pm\ReportController as PmReportController;
+use App\Http\Controllers\Api\V1\Pm\TenantKycController as PmTenantKycController;
+use App\Http\Controllers\Api\V1\Pm\ReviewModerationController as PmReviewModerationController;
+use App\Http\Controllers\Api\V1\PropertyApplicationController;
+use App\Http\Controllers\Api\V1\ReferenceController;
+use App\Http\Controllers\Api\V1\RentPaymentController;
+use App\Http\Controllers\Api\V1\ReviewController;
+use App\Http\Controllers\Api\V1\SettingsController;
+use App\Http\Controllers\Api\V1\TechnicianController;
+use App\Http\Controllers\Api\V1\VisitRequestController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/test_multipart', function (\Illuminate\Http\Request $request) {
+    return response()->json($request->all());
+});
+
+Route::prefix('v1')->group(function () {
+    Route::get('/ping', fn () => \App\Support\ApiResponse::ok([
+        'service' => 'FlatXHub API',
+        'status' => 'up',
+        'php' => PHP_VERSION,
+    ]));
+
+    Route::post('/auth/firebase', [AuthController::class, 'firebase'])->middleware('throttle:20,1');
+    Route::post('/auth/msg91/verify', [AuthController::class, 'verifyMsg91Otp'])->middleware('throttle:20,1');
+    Route::post('/auth/msg91/admin-verify', [AuthController::class, 'verifyAdminOtp'])->middleware('throttle:10,1');
+    Route::post('/auth/msg91/complete-signup', [AuthController::class, 'completePhoneSignup'])->middleware('throttle:10,1');
+    Route::post('/auth/register', [PasswordAuthController::class, 'register'])->middleware('throttle:10,1');
+    Route::post('/auth/login', [PasswordAuthController::class, 'login'])->middleware('throttle:10,1');
+    Route::post('/auth/forgot-password', [PasswordAuthController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::post('/auth/reset-password', [PasswordAuthController::class, 'resetPassword'])->middleware('throttle:10,1');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+        Route::get('/me', [MeController::class, 'show']);
+        Route::put('/me', [MeController::class, 'update']);
+        Route::put('/me/notification-preferences', [MeController::class, 'updateNotificationPreferences']);
+        Route::get('/me/listings', [MeController::class, 'myListings']);
+        Route::get('/me/tenant-profile', [MeController::class, 'tenantProfile']);
+        Route::put('/me/tenant-profile', [MeController::class, 'updateTenantProfile']);
+        Route::get('/me/tenant-profile/kyc-document', [MeController::class, 'tenantKycDocument']);
+    });
+
+    Route::get('/cities', [ReferenceController::class, 'cities']);
+    Route::get('/localities', [ReferenceController::class, 'localities']);
+    Route::get('/amenities', [ReferenceController::class, 'amenities']);
+    Route::get('/settings', [SettingsController::class, 'index']);
+    Route::post('/settings', [SettingsController::class, 'update'])->middleware(['auth:sanctum', 'admin']);
+
+    // Browsing and full detail are public by design — see ListingController.
+    Route::get('/listings', [ListingController::class, 'index']);
+    Route::get('/listings/{listing}', [ListingController::class, 'show']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/listings', [ListingController::class, 'store']);
+        Route::put('/listings/{listing}', [ListingController::class, 'update']);
+        Route::delete('/listings/{listing}', [ListingController::class, 'destroy']);
+        Route::post('/listings/{listing}/bump', [ListingController::class, 'bump']);
+        Route::post('/listings/{listing}/reveal-contact', [ListingController::class, 'revealContact']);
+        Route::post('/listings/{id}/restore', [ListingController::class, 'restore'])->whereNumber('id');
+        Route::get('/listings/{listing}/photos', [ListingController::class, 'photos']);
+        Route::post('/listings/{listing}/photos', [ListingController::class, 'addPhoto']);
+        Route::delete('/listing-photos/{listingPhoto}', [ListingController::class, 'removePhoto']);
+
+        Route::get('/favorites', [FavoriteController::class, 'index']);
+        Route::post('/favorites/{listing}', [FavoriteController::class, 'store']);
+        Route::delete('/favorites/{listing}', [FavoriteController::class, 'destroy']);
+
+        Route::get('/leads', [LeadController::class, 'index']);
+        Route::get('/leads/mine', [LeadController::class, 'mine']);
+
+        Route::get('/maintenance-tickets', [MaintenanceTicketController::class, 'index']);
+        Route::post('/maintenance-tickets', [MaintenanceTicketController::class, 'store']);
+        Route::put('/maintenance-tickets/{maintenanceTicket}', [MaintenanceTicketController::class, 'update']);
+        Route::post('/maintenance-tickets/{maintenanceTicket}/assign', [MaintenanceTicketController::class, 'assign']);
+        Route::post('/maintenance-tickets/{maintenanceTicket}/accept', [MaintenanceTicketController::class, 'accept']);
+        Route::post('/maintenance-tickets/{maintenanceTicket}/photos', [MaintenanceTicketController::class, 'addPhoto']);
+
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+
+        Route::get('/conversations', [ConversationController::class, 'index']);
+        Route::post('/conversations', [ConversationController::class, 'store']);
+        Route::get('/conversations/{conversation}', [ConversationController::class, 'show']);
+        Route::post('/conversations/{conversation}/messages', [ConversationController::class, 'sendMessage']);
+        Route::post('/conversations/{conversation}/read', [ConversationController::class, 'markRead']);
+
+        Route::post('/reviews', [ReviewController::class, 'store']);
+
+        Route::post('/rent-payments/{rentPayment}/mark-paid', [RentPaymentController::class, 'markPaid']);
+        Route::post('/rent-payments/{rentPayment}/razorpay/order', [RentPaymentController::class, 'createOrder']);
+        Route::get('/leases/{lease}/rent-payments', [RentPaymentController::class, 'index']);
+        Route::post('/leases/{lease}/rent-payments', [RentPaymentController::class, 'store']);
+
+        // Owner invites/links a tenant to their listing — policy-gated same as other listing writes.
+        Route::post('/listings/{listing}/tenants', [ListingTenantController::class, 'store']);
+
+        Route::post('/property-applications', [PropertyApplicationController::class, 'store']);
+        Route::get('/property-applications', [PropertyApplicationController::class, 'index']);
+        Route::get('/property-applications/{propertyApplication}', [PropertyApplicationController::class, 'show']);
+        Route::put('/property-applications/{propertyApplication}/status', [PropertyApplicationController::class, 'updateStatus']);
+        Route::post('/property-applications/{propertyApplication}/withdraw', [PropertyApplicationController::class, 'withdraw']);
+
+        Route::post('/visit-requests', [VisitRequestController::class, 'store']);
+        Route::get('/visit-requests', [VisitRequestController::class, 'index']);
+        Route::put('/visit-requests/{visitRequest}/status', [VisitRequestController::class, 'updateStatus']);
+        Route::post('/visit-requests/{visitRequest}/cancel', [VisitRequestController::class, 'cancel']);
+
+        Route::get('/announcements', [AnnouncementController::class, 'index']);
+        Route::post('/announcements', [AnnouncementController::class, 'store']);
+        Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update']);
+        Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy']);
+
+        Route::post('/technicians', [TechnicianController::class, 'store']);
+        Route::get('/technicians', [TechnicianController::class, 'index']);
+        Route::get('/technicians/types', [TechnicianController::class, 'types']);
+        Route::put('/technicians/{technicianProfile}/status', [TechnicianController::class, 'updateStatus']);
+
+        Route::post('/pm-applications', [PmApplicationSubmitController::class, 'store']);
+
+        Route::get('/leases', [LeaseController::class, 'index']);
+        Route::get('/me/leases', [LeaseController::class, 'mine']);
+        Route::post('/leases/{lease}/renewal-request', [LeaseController::class, 'requestRenewal']);
+        Route::post('/leases/{lease}/renew', [LeaseController::class, 'renew']);
+        Route::put('/leases/{lease}/checklist', [LeaseController::class, 'updateChecklist']);
+        Route::put('/leases/{lease}/status', [LeaseController::class, 'updateStatus']);
+        Route::post('/leases/{lease}/deposit/deduction', [LeaseController::class, 'addDepositDeduction']);
+        Route::post('/leases/{lease}/deposit/refund', [LeaseController::class, 'refundDeposit']);
+        Route::post('/leases/{lease}/sign', [LeaseController::class, 'sign']);
+
+        Route::get('/listings/{listing}/documents', [DocumentController::class, 'listingIndex']);
+        Route::post('/listings/{listing}/documents', [DocumentController::class, 'listingStore']);
+        Route::get('/leases/{lease}/documents', [DocumentController::class, 'leaseIndex']);
+        Route::post('/leases/{lease}/documents', [DocumentController::class, 'leaseStore']);
+        Route::get('/documents/{document}', [DocumentController::class, 'show']);
+        Route::delete('/documents/{document}', [DocumentController::class, 'destroy']);
+
+        Route::get('/pm/reports/occupancy', [PmReportController::class, 'occupancy']);
+        Route::get('/pm/reports/maintenance', [PmReportController::class, 'maintenance']);
+        Route::get('/pm/reports/property-performance', [PmReportController::class, 'propertyPerformance']);
+
+        Route::get('/pm/tenant-kyc/pending', [PmTenantKycController::class, 'pending']);
+        Route::put('/pm/tenant-kyc/{tenantProfile}/review', [PmTenantKycController::class, 'review']);
+        Route::get('/pm/tenant-kyc/{tenantProfile}/document', [PmTenantKycController::class, 'document']);
+
+        Route::get('/pm/reviews/pending', [PmReviewModerationController::class, 'pending']);
+        Route::put('/pm/reviews/{review}/status', [PmReviewModerationController::class, 'updateStatus']);
+    });
+
+    // Public — Razorpay calls this server-to-server; signature verification inside
+    // the controller is what authenticates the request, not a user session.
+    Route::post('/rent-payments/razorpay-webhook', [RentPaymentController::class, 'handleWebhook']);
+
+    // Public — a prospective tenant contacting an owner needs no account.
+    Route::post('/leads', [LeadController::class, 'store']);
+    Route::get('/reviews', [ReviewController::class, 'index']);
+    Route::get('/reviews/summary', [ReviewController::class, 'summary']);
+
+    Route::middleware(['auth:sanctum', 'admin'])->prefix('admin')->group(function () {
+        Route::get('/listings/pending', [ModerationController::class, 'pendingListings']);
+        Route::get('/listings/counts', [ModerationController::class, 'listingCounts']);
+        Route::get('/listings', [ModerationController::class, 'allListings']);
+        Route::put('/listings/{listing}/status', [ModerationController::class, 'updateListingStatus']);
+        Route::get('/users', [ModerationController::class, 'users']);
+        Route::put('/users/{user}', [ModerationController::class, 'updateUser']);
+        Route::put('/users/{user}/roles', [ModerationController::class, 'updateUserRoles']);
+        Route::put('/users/{user}/status', [ModerationController::class, 'updateUserStatus']);
+
+        Route::get('/coupons', [CouponController::class, 'index']);
+        Route::post('/coupons', [CouponController::class, 'store']);
+        Route::put('/coupons/{coupon}', [CouponController::class, 'update']);
+        Route::delete('/coupons/{coupon}', [CouponController::class, 'destroy']);
+
+        Route::get('/tenant-kyc/pending', [TenantKycController::class, 'pending']);
+        Route::get('/tenant-kyc/{tenantProfile}/document', [TenantKycController::class, 'document']);
+
+        Route::get('/pm-applications', [PmApplicationController::class, 'index']);
+        Route::put('/pm-applications/{pmApplication}/review', [PmApplicationController::class, 'review']);
+
+        Route::get('/reviews/pending', [ReviewModerationController::class, 'index']);
+
+        Route::get('/audit-log', [AuditLogController::class, 'index']);
+
+        Route::get('/reports/user-growth', [AdminReportController::class, 'userGrowth']);
+        Route::get('/reports/pm-performance', [AdminReportController::class, 'pmPerformance']);
+    });
+});

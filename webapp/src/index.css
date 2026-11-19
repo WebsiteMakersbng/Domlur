@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/*
+ * Domlur.com brand tokens (originally RentHub360) — ported 1:1 from the Flutter app's Brand class
+ * (lib/core/theme.dart) so both clients share the same visual identity.
+ */
+@theme {
+  /* Domlur.com — orange accent (kept on the old "amber" token names so
+     every existing screen picks up the new brand without a rename). */
+  --color-brand-amber: #f26b1d;
+  --color-brand-amber-dark: #d9580d;
+  --color-brand-amber-soft: #fff1e8;
+
+  /* Domlur.com — primary navy */
+  --color-brand-navy: #0b3d91;
+  --color-brand-navy-dark: #082b66;
+  --color-brand-navy-soft: #eaf1fc;
+
+  --color-brand-charcoal: #1f2a44;
+  --color-brand-charcoal-soft: #46506a;
+
+  --color-brand-ink: #1a1d23;
+  --color-brand-muted: #6b7280;
+  --color-brand-hairline: #e6e8ec;
+  --color-brand-canvas: #f7f8fa;
+  --color-brand-surface: #ffffff;
+
+  --color-brand-success: #17936b;
+  --color-brand-danger: #d64545;
+
+  --color-brand-type-flat: #2f6fed;
+  --color-brand-type-flatmate: #e0940f;
+  --color-brand-type-room: #7b5ad6;
+  --color-brand-type-pg: #1f9d76;
+  --color-brand-type-building: #c1440e;
+
+  --font-sans: "Inter", "Roboto", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-brand-canvas);
+  color: var(--color-brand-ink);
+}

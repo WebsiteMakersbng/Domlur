@@ -1,0 +1,39 @@
+# This is a monorepo of three independent sub-projects, each with its own
+# .gitignore (api/.gitignore, webapp/.gitignore, mobile/.gitignore). This
+# root file only holds things that cut across all of them.
+
+# OS / editor junk
+.DS_Store
+*.swp
+.idea/
+*.iml
+__pycache__/
+*.pyc
+
+# One-off ops/deploy scripts — reference live server paths and domains,
+# not meant to ride along in version control.
+/tools/deploy*.py
+/tools/deploy*.sh
+# Per-machine record of what was last uploaded (mtimes are meaningless across machines)
+/tools/.deploy_manifest.json
+
+# Scratch and test files
+test_*.php
+test_*.dart
+test_*.py
+test_*.sh
+test_*.js
+test_*.ts
+
+# RentHub360 baseline: never track secrets or server-only files
+property-portal/rentx/app/services/app/config/config.local.php
+property-portal/rentx/deploy_*.py
+property-portal/rentx/**/*.bak*
+.env
+.env.*
+!.env.example
+property-portal/rentx/**/config.local.php
+*.sqlite
+
+# Legacy projects, not part of this repo (contain very large DB journal files)
+/property-portal/

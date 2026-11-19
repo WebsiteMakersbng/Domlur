@@ -1,0 +1,87 @@
+name: Deploy TEST
+
+on:
+  push:
+    branches: ['dev/**']
+
+concurrency: deploy-test-${{ github.ref }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve project
+        id: p
+        run: |
+          # dev/<project> -> local folder, server folder, how to (re)start it, what never to overwrite.
+          # delete=yes removes server files that were deleted from git (stale code, old migrations).
+          # Excluded paths are never deleted. RentHub360 stays additive: its folder holds server-only files.
+          # Edit when projects change.
+          case "${GITHUB_REF_NAME#dev/}" in
+            renthub360)
+              echo "dir=property-portal/rentx" >> "$GITHUB_OUTPUT"
+              echo "remote=/opt/renthub360-test-clone/app" >> "$GITHUB_OUTPUT"
+              echo "compose=/opt/renthub360-test-clone" >> "$GITHUB_OUTPUT"
+              echo "up=docker compose up -d --build app" >> "$GITHUB_OUTPUT"
+              echo "needs_env=no" >> "$GITHUB_OUTPUT"
+              echo "delete=no" >> "$GITHUB_OUTPUT"
+              echo "excludes=--exclude=.env --exclude=config.local.php --exclude=*.sqlite --exclude=*.db --exclude=*.sql --exclude=storage/ --exclude=uploads/ --exclude=node_modules/ --exclude=*.bak*" >> "$GITHUB_OUTPUT" ;;
+            pg360)
+              # Multi-container stack: its own MySQL, backend, frontend. Created once by deploy/init-test.sh.
+              echo "dir=property-portal/pg360" >> "$GITHUB_OUTPUT"
+              echo "remote=/opt/pg360-test" >> "$GITHUB_OUTPUT"
+              echo "compose=/opt/pg360-test" >> "$GITHUB_OUTPUT"
+              echo "up=bash deploy/test-up.sh" >> "$GITHUB_OUTPUT"
+              echo "needs_env=yes" >> "$GITHUB_OUTPUT"
+              # Do NOT exclude *.sql or storage/ here: Prisma migrations are .sql files and src has storage/ code.
+              echo "delete=yes" >> "$GITHUB_OUTPUT"
+              echo "excludes=--exclude=.env --exclude=ADMIN_LOGIN.txt --exclude=node_modules/ --exclude=dist/" >> "$GITHUB_OUTPUT" ;;
+            myhomeentry)
+              echo "dir=property-portal/myhomeentry/myhomeentry" >> "$GITHUB_OUTPUT"
+              echo "remote=/opt/myhome-test" >> "$GITHUB_OUTPUT"
+              echo "compose=/opt/myhome-test" >> "$GITHUB_OUTPUT"
+              echo "up=bash deploy/test-up.sh" >> "$GITHUB_OUTPUT"
+              echo "needs_env=yes" >> "$GITHUB_OUTPUT"
+              # database/schema.sql must reach the server; uploads live in /opt/myhome-test-data, not here.
+              echo "delete=yes" >> "$GITHUB_OUTPUT"
+              echo "excludes=--exclude=.env --exclude=ADMIN_LOGIN.txt --exclude=node_modules/ --exclude=dist/ --exclude=*.zip --exclude=local.sqlite" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "No test target mapped for this branch"; exit 1 ;;
+          esac
+
+      - name: Safety check (source folder must exist in git)
+        run: |
+          test -d "${{ steps.p.outputs.dir }}" && [ -n "$(ls -A "${{ steps.p.outputs.dir }}")" ] || { echo "Source folder missing or empty. Baseline the server code into git first."; exit 1; }
+
+      - name: Deploy code only (never .env, uploads or DB)
+        env:
+          KEY: ${{ secrets.TEST_SSH_KEY }}
+          HOST: ${{ secrets.SERVER_HOST }}
+          EXCLUDES: ${{ steps.p.outputs.excludes }}
+          DELETE: ${{ steps.p.outputs.delete }}
+        run: |
+          install -m 600 /dev/null key
+          echo "$KEY" > key
+          SSH="ssh -i key -o StrictHostKeyChecking=accept-new"
+          read -r -a EX <<< "$EXCLUDES"
+          # --delete only touches files that are not excluded, so .env and ADMIN_LOGIN.txt stay.
+          DEL=(); [ "$DELETE" = "yes" ] && DEL=(--delete --itemize-changes)
+          # First deploy of a stack: create the folder (rsync only creates the last path segment).
+          $SSH "root@$HOST" "mkdir -p ${{ steps.p.outputs.remote }}"
+          rsync -az -e "$SSH" "${DEL[@]}" "${EX[@]}" \
+            "${{ steps.p.outputs.dir }}/" "root@$HOST:${{ steps.p.outputs.remote }}/"
+
+      - name: Start / rebuild
+        env:
+          HOST: ${{ secrets.SERVER_HOST }}
+        run: |
+          SSH="ssh -i key -o StrictHostKeyChecking=accept-new"
+          if [ "${{ steps.p.outputs.needs_env }}" = "yes" ]; then
+            $SSH "root@$HOST" "test -f ${{ steps.p.outputs.compose }}/.env" || {
+              echo "::error::Code was copied, but this test site has not been created yet. On the server run once: cd ${{ steps.p.outputs.compose }} && bash deploy/init-test.sh"
+              exit 1
+            }
+          fi
+          $SSH "root@$HOST" "cd ${{ steps.p.outputs.compose }} && ${{ steps.p.outputs.up }}"

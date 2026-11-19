@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Domlur.com — Your Local Guide</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="msg91-captcha"></div>
+    <script type="text/javascript">
+      // MSG91's Web OTP widget — Firebase's own phone auth is unreliable for
+      // +91 numbers (India's TRAI/DLT carrier-level SMS blocking, confirmed
+      // this session), so this replaces it for the web login flow the same
+      // way the Flutter app already replaced it. exposeMethods:true puts
+      // window.sendOtp/verifyOtp/retryOtp under our own UI instead of
+      // MSG91's popup, matching how Login.tsx already looks.
+      var configuration = {
+        widgetId: '%VITE_MSG91_WIDGET_ID%',
+        tokenAuth: '%VITE_MSG91_TOKEN_AUTH%',
+        exposeMethods: true,
+        captchaRenderId: 'msg91-captcha',
+        success: function (data) {},
+        failure: function (error) {},
+      };
+    </script>
+    <script type="text/javascript" onload="initSendOTP(configuration)" src="https://verify.msg91.com/otp-provider.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,14 @@
+# Every PR needs a review from an owner of the files it touches.
+# hub360company is the admin account. When each employee's project is confirmed, add their username
+# next to the project path, e.g.  /property-portal/pg360/  @hub360company @gayathrilg
+# Organisation members: gayathrilg, ramkrish3, santhoshmdu, Sreethar170, viswa-009.
+*                              @hub360company
+/api/                          @hub360company
+/webapp/                       @hub360company
+/mobile/                       @hub360company
+/tools/                        @hub360company
+/.github/                      @hub360company
+/property-portal/rentx/        @hub360company
+/property-portal/pg360/        @hub360company
+/property-portal/myhomeentry/  @hub360company
+/property-portal/_archive/     @hub360company

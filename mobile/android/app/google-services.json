@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "200728354733",
+    "project_id": "hub360-7420e",
+    "storage_bucket": "hub360-7420e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:200728354733:android:51eecea927d4414a370b24",
+        "android_client_info": {
+          "package_name": "com.flatxhub.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "200728354733-goplb9vc22lu2dag68p88jvpes00m8ub.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDI3evQVTVFryPNJy1ElJkVXROYGrLsb4M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "200728354733-goplb9vc22lu2dag68p88jvpes00m8ub.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

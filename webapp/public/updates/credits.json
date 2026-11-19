@@ -1,0 +1,26 @@
+{
+  "traffic": {
+    "file": "Brigade Road Bangalore.jpg",
+    "artist": "Amit",
+    "license": "CC BY-SA 2.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Brigade_Road_Bangalore.jpg"
+  },
+  "civic": {
+    "file": "Composting at ward level, Devanahalli, Bengaluru, India.jpg",
+    "artist": "CDD India",
+    "license": "CC BY-SA 4.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Composting_at_ward_level,_Devanahalli,_Bengaluru,_India.jpg"
+  },
+  "opening": {
+    "file": "Aliyans Cafe T. Dasarahalli Bangalore (5).jpg",
+    "artist": "Prof tpms",
+    "license": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Aliyans_Cafe_T._Dasarahalli_Bangalore_(5).jpg"
+  },
+  "metro": {
+    "file": "Bangalore Metro Purple Line.jpg",
+    "artist": "Fly2Blue",
+    "license": "CC0",
+    "page": "https://commons.wikimedia.org/wiki/File:Bangalore_Metro_Purple_Line.jpg"
+  }
+}
