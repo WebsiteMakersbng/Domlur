@@ -4,6 +4,7 @@ import { techAuthApi } from '@/api/techAuth';
 import { useTechAuth } from '@/auth/TechAuthContext';
 import { ApiException } from '@/api/client';
 import { BrandName } from '@/components/BrandName';
+import { PasswordInput } from '@/components/PasswordInput';
 
 /**
  * A technician account only ever gets a real email+password login
@@ -58,9 +59,9 @@ export function TechLogin() {
             placeholder="Email address"
             className="w-full rounded-lg border border-brand-hairline px-4 py-3 text-sm"
           />
-          <input
+          <PasswordInput
             required
-            type="password"
+           
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"

@@ -6,6 +6,7 @@ import { ApiException } from '@/api/client';
 import { firstFieldError } from '@/lib/apiErrors';
 import { BrandName } from '@/components/BrandName';
 import { ROLES, type User } from '@/types/models';
+import { PasswordInput } from '@/components/PasswordInput';
 
 /**
  * Only kicks in when there's no specific page the user was trying to reach
@@ -121,7 +122,7 @@ export function Login() {
         {step === 'login' && (
           <form onSubmit={handleLogin} className="space-y-3">
             <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={INPUT} />
-            <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className={INPUT} />
+            <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className={INPUT} />
             <button disabled={busy} className={PRIMARY}>
               Log in
             </button>
@@ -136,9 +137,9 @@ export function Login() {
             <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className={INPUT} />
             <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={INPUT} />
             <div>
-              <input
+              <PasswordInput
                 required
-                type="password"
+               
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -147,9 +148,9 @@ export function Login() {
               />
               <p className="mt-1 text-xs text-brand-muted">At least 8 characters, with uppercase, lowercase, and a number.</p>
             </div>
-            <input
+            <PasswordInput
               required
-              type="password"
+             
               value={passwordConfirmation}
               onChange={(e) => setPasswordConfirmation(e.target.value)}
               placeholder="Confirm password"

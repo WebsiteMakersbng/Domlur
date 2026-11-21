@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '@/api/auth';
 import { ApiException } from '@/api/client';
+import { PasswordInput } from '@/components/PasswordInput';
 
 export function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -61,17 +62,17 @@ export function ResetPassword() {
       {error && <p className="mt-4 rounded-lg bg-brand-danger/10 p-3 text-sm text-brand-danger">{error}</p>}
 
       <form onSubmit={handleSubmit} className="mt-8 space-y-3">
-        <input
+        <PasswordInput
           required
-          type="password"
+         
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="New password (min. 8 characters)"
           className="w-full rounded-lg border border-brand-hairline px-4 py-3"
         />
-        <input
+        <PasswordInput
           required
-          type="password"
+         
           value={passwordConfirmation}
           onChange={(e) => setPasswordConfirmation(e.target.value)}
           placeholder="Confirm new password"

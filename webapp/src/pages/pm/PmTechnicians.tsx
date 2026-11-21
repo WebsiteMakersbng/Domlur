@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { techniciansApi } from '@/api/technicians';
 import { ApiException } from '@/api/client';
+import { PasswordInput } from '@/components/PasswordInput';
 
 const TYPE_LABELS: Record<string, string> = {
   plumber: 'Plumber',
@@ -93,17 +94,17 @@ export function PmTechnicians() {
             onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
             className="flex-1 rounded-lg border border-brand-hairline px-3 py-2 text-sm"
           />
-          <input
+          <PasswordInput
             required
-            type="password"
+           
             placeholder="Password (min 8, mixed case + number)"
             value={form.password}
             onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             className="flex-1 rounded-lg border border-brand-hairline px-3 py-2 text-sm"
           />
-          <input
+          <PasswordInput
             required
-            type="password"
+           
             placeholder="Confirm password"
             value={form.password_confirmation}
             onChange={(e) => setForm((f) => ({ ...f, password_confirmation: e.target.value }))}
