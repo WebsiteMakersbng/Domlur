@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\CouponController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\CategoryController as AdminCatalogCategoryController;
+use App\Http\Controllers\Api\V1\Marketplace\CategoryController as CatalogCategoryController;
+use App\Http\Controllers\Api\V1\Marketplace\ListingController as CatalogListingController;
 use App\Http\Controllers\Api\V1\Admin\ModerationController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
 use App\Http\Controllers\Api\V1\Admin\PmApplicationController;
@@ -63,6 +66,28 @@ Route::prefix('v1')->group(function () {
         Route::get('/me/tenant-profile', [MeController::class, 'tenantProfile']);
         Route::put('/me/tenant-profile', [MeController::class, 'updateTenantProfile']);
         Route::get('/me/tenant-profile/kyc-document', [MeController::class, 'tenantKycDocument']);
+    });
+
+
+    // Directory marketplace (slice 1: catalog). Entirely behind MARKETPLACE_ENABLED —
+    // when off, every route below answers 404 and the property product is untouched.
+    // Public reads expose an explicit allowlist only and no contact data (see CatalogPresenter).
+    Route::middleware(['marketplace.enabled', 'throttle:120,1'])->prefix('marketplace')->group(function () {
+        Route::get('/categories', [CatalogCategoryController::class, 'index']);
+        Route::get('/categories/{slug}', [CatalogCategoryController::class, 'show']);
+        Route::get('/listings', [CatalogListingController::class, 'index']);
+        Route::get('/listings/{slug}', [CatalogListingController::class, 'show']);
+    });
+
+    Route::middleware(['auth:sanctum', 'admin', 'marketplace.enabled'])->prefix('admin/marketplace')->group(function () {
+        Route::get('/categories', [AdminCatalogCategoryController::class, 'index']);
+        Route::post('/categories', [AdminCatalogCategoryController::class, 'store']);
+        Route::put('/categories/{category}', [AdminCatalogCategoryController::class, 'update']);
+        Route::post('/categories/{category}/archive', [AdminCatalogCategoryController::class, 'archive']);
+        Route::post('/categories/{category}/restore', [AdminCatalogCategoryController::class, 'restore']);
+        Route::post('/categories/{category}/fields', [AdminCatalogCategoryController::class, 'storeField']);
+        Route::put('/fields/{field}', [AdminCatalogCategoryController::class, 'updateField']);
+        Route::post('/fields/{field}/archive', [AdminCatalogCategoryController::class, 'archiveField']);
     });
 
     Route::get('/cities', [ReferenceController::class, 'cities']);
