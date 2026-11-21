@@ -57,8 +57,13 @@ Errors: `404 category_not_found`, `404 listing_not_found` (also for draft/pendin
 
 Home "Popular Categories" keeps the same eight cards/layout but, with the flag on, renders them from the catalog (stable slugs, real counts, any new category appears automatically) and links to `/directory/{slug}`. New pages: `/directory` (all categories), `/directory/:categorySlug` (keyword, locality, per-category attribute filters, sort, pagination; filters live in the URL), `/directory/:categorySlug/:listingSlug` (detail). Loading skeletons, empty, error-with-retry, labelled controls, `aria-live` result count, visible focus rings, mobile layout. **`/l` is not used.**
 
+## Accessibility notes (shared layout)
+
+Found during the keyboard-only run and fixed in `components/layout/Layout.tsx`: a **Skip to main content** link (header dropdowns open on focus and add ~12 Tab stops), and **focus moves to the page content after each client-side navigation** (otherwise it fell back to `<body>` and the next Tab restarted at the top of the header). The number-range filters no longer rewrite the URL or reset pagination when merely tabbed through. These affect every page that uses the shared layout, not only the directory.
+
 ## Known limits / next
 
 - Attribute lists are provisional starters pending client sign-off (baseline Q2).
 - Listing writes, vendor ownership, banners, permissions: slice 2. Plans/billing: slice 3 (blocked on baseline Q3–Q5). Protected contact reveal: slice 4. This slice deliberately exposes no contact information anywhere.
-- Browser-checked locally: Home cards, category page + filters, detail page, draft→404, mobile (375px, no horizontal overflow) on the category page. **Not** browser-checked: the flag-off Home (unchanged code path; the API flag-off 404 is unit-tested), the `/directory` index page and detail page on mobile, and keyboard-only / screen-reader use (controls are native and labelled, but not exercised).
+- Verified in a real browser against the local API (details in the PR description): flag OFF homepage (original keyword cards, `/browse` link, zero marketplace requests, `/directory*` → 404); flag ON homepage, category page + filters, detail page, draft → 404; `/directory` index and detail page at 375px (no horizontal overflow); a keyboard-only flow (Tab / Enter only) from the homepage to a listing detail; and a super admin adding a ninth category that then appears in `/directory`.
+- Not exercised: screen readers, the browser Back shortcut inside the preview pane, and any production-like host.

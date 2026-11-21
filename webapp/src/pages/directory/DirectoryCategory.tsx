@@ -111,10 +111,33 @@ export function DirectoryCategory() {
                   <fieldset>
                     <legend className="mb-1 text-xs font-bold text-brand-charcoal">{f.label}</legend>
                     <div className="flex gap-2">
-                      <input aria-label={`${f.label} minimum`} inputMode="numeric" placeholder="Min" defaultValue={params.get(`a.${f.key}.min`) ?? ''}
-                        onBlur={(e) => update({ [`a.${f.key}.min`]: e.target.value.replace(/\D/g, '') })} className={INPUT} />
-                      <input aria-label={`${f.label} maximum`} inputMode="numeric" placeholder="Max" defaultValue={params.get(`a.${f.key}.max`) ?? ''}
-                        onBlur={(e) => update({ [`a.${f.key}.max`]: e.target.value.replace(/\D/g, '') })} className={INPUT} />
+                      {(['min', 'max'] as const).map((bound) => {
+                        const param = `a.${f.key}.${bound}`;
+                        const current = params.get(param) ?? '';
+                        return (
+                          <input
+                            key={`${bound}-${current}`}
+                            aria-label={`${f.label} ${bound === 'min' ? 'minimum' : 'maximum'}`}
+                            inputMode="numeric"
+                            placeholder={bound === 'min' ? 'Min' : 'Max'}
+                            defaultValue={current}
+                            // Only touch the URL when the value really changed: a plain Tab through the field
+                            // must not rewrite the URL or reset pagination to page 1.
+                            onBlur={(e) => {
+                              const next = e.target.value.replace(/\D/g, '');
+                              if (next !== current) update({ [param]: next });
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                const next = e.currentTarget.value.replace(/\D/g, '');
+                                if (next !== current) update({ [param]: next });
+                              }
+                            }}
+                            className={INPUT}
+                          />
+                        );
+                      })}
                     </div>
                   </fieldset>
                 ) : f.type === 'boolean' ? (
