@@ -37,6 +37,10 @@ import { TechLogin } from '@/pages/technician/TechLogin';
 import { TechJobs } from '@/pages/technician/TechJobs';
 import { TechJobDetail } from '@/pages/technician/TechJobDetail';
 import { AdminLayout } from '@/pages/admin/AdminLayout';
+import { MARKETPLACE_ENABLED } from '@/lib/flags';
+import { DirectoryHome } from '@/pages/directory/DirectoryHome';
+import { DirectoryCategory } from '@/pages/directory/DirectoryCategory';
+import { DirectoryListing } from '@/pages/directory/DirectoryListing';
 import { AdminPmApplications } from '@/pages/admin/AdminPmApplications';
 import { AdminListings } from '@/pages/admin/AdminListings';
 import { AdminUsers } from '@/pages/admin/AdminUsers';
@@ -69,6 +73,13 @@ function App() {
         <Route path="login" element={<Login />} />
         <Route path="reset-password" element={<ResetPassword />} />
         <Route path="become-pm" element={<BecomePm />} />
+        {MARKETPLACE_ENABLED && (
+          <>
+            <Route path="directory" element={<DirectoryHome />} />
+            <Route path="directory/:categorySlug" element={<DirectoryCategory />} />
+            <Route path="directory/:categorySlug/:listingSlug" element={<DirectoryListing />} />
+          </>
+        )}
 
         <Route element={<RequireAuth />}>
           <Route path="saved" element={<Saved />} />

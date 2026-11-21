@@ -24,7 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // request throws RouteNotFoundException trying to build that
         // redirect (a 500) instead of the clean 401 it should be.
         $middleware->redirectGuestsTo(fn () => null);
-        $middleware->alias(['admin' => \App\Http\Middleware\EnsureIsAdmin::class]);
+        $middleware->alias([
+            'admin' => \App\Http\Middleware\EnsureIsAdmin::class,
+            'marketplace.enabled' => \App\Http\Middleware\EnsureMarketplaceEnabled::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Every request through routes/api.php gets the same {ok,data,meta,error}

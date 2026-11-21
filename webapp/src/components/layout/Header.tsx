@@ -150,7 +150,7 @@ export function Header() {
           </Link>
 
           {/* Desktop nav */}
-          <nav className="hidden items-center gap-7 lg:flex">
+          <nav aria-label="Primary" className="hidden items-center gap-7 lg:flex">
             <NavLink to="/" end className={topLink}>Home</NavLink>
             <Dropdown group={LISTINGS} />
             <Dropdown group={REAL_ESTATE} />
@@ -189,6 +189,7 @@ export function Header() {
 
             <Link
               to="/become-pm"
+              aria-label="Add listing"
               className="inline-flex items-center gap-1.5 rounded-lg bg-brand-navy px-3 py-2 text-xs font-bold text-white hover:bg-brand-navy-dark sm:px-4 sm:text-sm"
             >
               <Plus className="h-4 w-4" />
@@ -209,7 +210,7 @@ export function Header() {
       {/* Mobile menu */}
       {mobileOpen && (
         <div className="absolute left-0 right-0 top-full max-h-[calc(100vh-4rem)] overflow-y-auto border-b border-brand-hairline bg-brand-surface p-4 shadow-xl lg:hidden">
-          <nav className="flex flex-col gap-1">
+          <nav aria-label="Primary" className="flex flex-col gap-1">
             <NavLink to="/" end onClick={closeMenu} className="rounded-lg px-4 py-3 text-base font-semibold text-brand-charcoal hover:bg-brand-canvas">
               Home
             </NavLink>

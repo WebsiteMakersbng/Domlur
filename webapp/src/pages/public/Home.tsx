@@ -25,6 +25,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { listingsApi } from '@/api/listings';
+import { marketplaceApi } from '@/api/marketplace';
+import { MARKETPLACE_ENABLED } from '@/lib/flags';
+import { categoryIcon } from '@/lib/categoryIcons';
 import { reviewsApi } from '@/api/reviews';
 import { referenceApi } from '@/api/reference';
 import { ListingCard } from '@/components/ListingCard';
@@ -120,6 +123,14 @@ export function Home() {
   const { data: reviews } = useQuery({
     queryKey: ['reviews', 'home'],
     queryFn: () => reviewsApi.list({ review_type: 'listing' }),
+  });
+
+  // Catalog-backed category cards (flag on). Same eight cards, now driven by the database:
+  // stable slugs, real counts, and any category staff add later appears with no code change.
+  const { data: catalogCategories } = useQuery({
+    queryKey: ['marketplace', 'categories'],
+    queryFn: marketplaceApi.categories,
+    enabled: MARKETPLACE_ENABLED,
   });
 
   const { data: localities } = useQuery({
@@ -229,18 +240,38 @@ export function Home() {
 
       {/* Popular categories */}
       <section className="mx-auto max-w-6xl px-4 pt-12">
-        <SectionHeader title="Popular Categories" link={{ to: '/browse', label: 'View All Categories' }} />
+        <SectionHeader
+          title="Popular Categories"
+          link={{ to: MARKETPLACE_ENABLED ? '/directory' : '/browse', label: 'View All Categories' }}
+        />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {CATEGORIES.map(({ label, icon: Icon, color, q }) => (
-            <button
-              key={label}
-              onClick={() => go(q)}
-              className="group flex flex-col items-center gap-2 rounded-xl border border-brand-hairline bg-brand-surface px-2 py-5 text-center transition hover:-translate-y-0.5 hover:border-brand-amber hover:shadow-md"
-            >
-              <Icon className={`h-8 w-8 ${color} transition-colors group-hover:text-brand-amber`} strokeWidth={1.5} />
-              <span className="text-xs font-semibold text-brand-ink">{label}</span>
-            </button>
-          ))}
+          {MARKETPLACE_ENABLED && catalogCategories
+            ? catalogCategories.map((c) => {
+                const Icon = categoryIcon(c.icon);
+                return (
+                  <Link
+                    key={c.slug}
+                    to={`/directory/${c.slug}`}
+                    className="group flex flex-col items-center gap-2 rounded-xl border border-brand-hairline bg-brand-surface px-2 py-5 text-center transition hover:-translate-y-0.5 hover:border-brand-amber hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+                  >
+                    <Icon className="h-8 w-8 text-brand-navy transition-colors group-hover:text-brand-amber" strokeWidth={1.5} aria-hidden />
+                    <span className="text-xs font-semibold text-brand-ink">{c.name}</span>
+                    <span className="text-[11px] text-brand-muted">
+                      {c.listing_count === 0 ? 'No listings yet' : `${c.listing_count} ${c.listing_count === 1 ? 'listing' : 'listings'}`}
+                    </span>
+                  </Link>
+                );
+              })
+            : CATEGORIES.map(({ label, icon: Icon, color, q }) => (
+                <button
+                  key={label}
+                  onClick={() => go(q)}
+                  className="group flex flex-col items-center gap-2 rounded-xl border border-brand-hairline bg-brand-surface px-2 py-5 text-center transition hover:-translate-y-0.5 hover:border-brand-amber hover:shadow-md"
+                >
+                  <Icon className={`h-8 w-8 ${color} transition-colors group-hover:text-brand-amber`} strokeWidth={1.5} />
+                  <span className="text-xs font-semibold text-brand-ink">{label}</span>
+                </button>
+              ))}
         </div>
       </section>
 
