@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Starts a DISPOSABLE sandbox API for the browser tests: fresh SQLite file, fictional seed data, marketplace + payment
+# simulator ON for this process only (the repository defaults stay off). Never point this at a real database.
+set -euo pipefail
+cd "$(dirname "$0")/../../api"
+DB="${E2E_DB:-/tmp/domlur-e2e.sqlite}"
+export E2E_TOKENS_FILE="${E2E_TOKENS_FILE:-/tmp/domlur-e2e-tokens.json}"
+rm -f "$DB" && touch "$DB"
+export APP_ENV=local APP_DEBUG=false DB_CONNECTION=sqlite DB_DATABASE="$DB" CACHE_STORE=file SESSION_DRIVER=array QUEUE_CONNECTION=sync MAIL_MAILER=log
+export MARKETPLACE_ENABLED=true MARKETPLACE_BILLING_SIMULATOR=true MARKETPLACE_BILLING_WEBHOOK_SECRET=e2e-secret MARKETPLACE_LIVE_CHECKOUT=false
+[ -f .env ] || cp .env.example .env
+php artisan key:generate --force >/dev/null
+php artisan cache:clear >/dev/null   # throttle counters live in the cache; start every run clean
+php artisan migrate:fresh --force >/dev/null
+php artisan db:seed --class=E2eMarketplaceSeeder --force >/dev/null
+export PHP_CLI_SERVER_WORKERS=4
+exec php -S 127.0.0.1:8000 tests/Support/e2e_server.php

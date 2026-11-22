@@ -77,7 +77,7 @@ jobs:
         with: { php-version: '8.2', extensions: pdo_mysql, coverage: none }
       - run: composer install --no-interaction --prefer-dist
       - run: cp .env.example .env && php artisan key:generate
-      - run: vendor/bin/phpunit --filter="Marketplace(Quota|Billing)ConcurrencyTest" --testdox --fail-on-skipped
+      - run: vendor/bin/phpunit --filter="Marketplace(Quota|Billing|Reveal)ConcurrencyTest" --testdox --fail-on-skipped
 
   webapp:
     needs: changes
@@ -91,3 +91,30 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  # Browser journey (not a required check): builds the webapp and drives a real Chromium through browse -> sandbox
+  # checkout -> contact reveal against a disposable SQLite API seeded with fictional data (webapp/e2e/start-api.sh).
+  # Marketplace and the payment simulator are switched on for that throwaway process only; repository defaults stay off.
+  e2e:
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.webapp == 'true'
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.2', coverage: none }
+      - run: composer install --no-interaction --prefer-dist
+        working-directory: api
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: webapp/package-lock.json }
+      - run: npm ci
+        working-directory: webapp
+      - run: npx playwright install --with-deps chromium
+        working-directory: webapp
+      - run: npm run e2e
+        working-directory: webapp
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-traces, path: webapp/test-results, retention-days: 7 }

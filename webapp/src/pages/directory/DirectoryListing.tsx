@@ -4,6 +4,7 @@ import { marketplaceApi } from '@/api/marketplace';
 import { ApiException } from '@/api/client';
 import { ErrorState } from '@/components/directory/states';
 import { AttributeValue } from '@/components/directory/AttributeValue';
+import { ContactReveal } from '@/components/directory/ContactReveal';
 import { NotFound } from '@/pages/NotFound';
 
 function freshness(iso: string | null): string | null {
@@ -67,10 +68,7 @@ export function DirectoryListing() {
 
           {data.description && <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-brand-charcoal-soft">{data.description}</p>}
 
-          {/* Contact access arrives in a later slice (paid, entitlement-checked). Nothing contact-related is rendered or fetched here. */}
-          <div className="mt-6 rounded-xl border border-brand-hairline bg-brand-navy-soft p-4 text-sm text-brand-charcoal">
-            Business contact details will be available to members in a later release.
-          </div>
+          <ContactReveal slug={data.slug} listingPath={`/directory/${categorySlug}/${listingSlug}`} />
         </article>
       ) : null}
     </div>

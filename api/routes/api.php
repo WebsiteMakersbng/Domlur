@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Admin\CouponController;
 use App\Http\Controllers\Api\V1\Admin\Marketplace\CategoryController as AdminCatalogCategoryController;
 use App\Http\Controllers\Api\V1\Marketplace\CategoryController as CatalogCategoryController;
+use App\Http\Controllers\Api\V1\Marketplace\ContactRevealController;
 use App\Http\Controllers\Api\V1\Marketplace\ListingController as CatalogListingController;
 use App\Http\Controllers\Api\V1\Admin\ModerationController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
@@ -91,6 +92,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/listings/{slug}', [CatalogListingController::class, 'show']);
         Route::get('/banners', [PublicBannerController::class, 'index']);
         Route::get('/banners/{id}/image', [PublicBannerController::class, 'image'])->whereNumber('id');
+    });
+
+    // Protected contact reveal (slice 4). Signed in + active customer pass + eligible listing on EVERY request; no caching.
+    Route::middleware(['auth:sanctum', 'marketplace.enabled'])->prefix('marketplace/listings/{slug}')->group(function () {
+        Route::post('/reveal-contact', [ContactRevealController::class, 'reveal'])->middleware('throttle:30,1');
+        Route::get('/contact', [ContactRevealController::class, 'show'])->middleware('throttle:60,1');
     });
 
     // Vendor portal (slice 2). Every {vendor} route is resolved from the caller's own memberships

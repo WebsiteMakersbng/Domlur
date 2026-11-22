@@ -94,4 +94,15 @@ class CustomerEntitlementService
             return ['limit' => $window->reveal_limit, 'used' => $used, 'remaining' => max(0, $window->reveal_limit - $used), 'charged' => true];
         });
     }
+
+    /** Read-only: has this listing already been unlocked in the CURRENT window? Never charges. Null when there is no active pass. */
+    public function alreadyRevealed(User $user, CatalogListing $listing): ?bool
+    {
+        $window = $this->current($user);
+        if (! $window) {
+            return null;
+        }
+
+        return CustomerContactReveal::where('customer_entitlement_id', $window->id)->where('catalog_listing_id', $listing->id)->exists();
+    }
 }

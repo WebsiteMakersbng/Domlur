@@ -199,3 +199,68 @@ export interface EntitlementRow {
   reason: string | null;
   granted_by: string | null;
 }
+
+// ---- Slice 3/4: sandbox billing and contact reveal --------------------------
+
+export type OrderStatus = 'created' | 'pending' | 'failed' | 'paid';
+
+export interface BillingPlan {
+  code: string;
+  audience: 'customer' | 'vendor';
+  name: string;
+  duration_days: number;
+  price_paise: number;
+  price: string;
+  currency: string;
+  allowances: { contact_reveals?: number; active_listings?: number; active_banners?: number };
+  sandbox: boolean;
+}
+
+export interface BillingOrder {
+  id: string;
+  audience: 'customer' | 'vendor';
+  status: OrderStatus;
+  plan: string | null;
+  amount_paise: number;
+  amount: string;
+  currency: string;
+  provider_order_id: string | null;
+  failure_code: string | null;
+  paid_at: string | null;
+  access_granted: boolean;
+  created_at: string | null;
+  sandbox: boolean;
+}
+
+export interface RenewalPreview {
+  extends_existing_expiry: boolean;
+  new_window_starts_at: string;
+  new_expires_at: string;
+}
+
+export interface CustomerBilling {
+  plan: BillingPlan;
+  access: {
+    state: PlanState;
+    starts_at: string | null;
+    expires_at: string | null;
+    days_left: number | null;
+    reveals: { limit: number; used: number; remaining: number };
+  };
+  renewal: RenewalPreview;
+  orders: BillingOrder[];
+}
+
+export interface VendorBillingSummary {
+  plan: BillingPlan;
+  access: Plan;
+  renewal: RenewalPreview;
+  orders: BillingOrder[];
+}
+
+export interface RevealedContact {
+  listing: { slug: string; title: string };
+  business: { name: string };
+  contact: { phone: string | null; email: string | null };
+  quota: { limit: number; used: number; remaining: number; charged: boolean };
+}

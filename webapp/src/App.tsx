@@ -52,6 +52,7 @@ import { MARKETPLACE_ENABLED } from '@/lib/flags';
 import { DirectoryHome } from '@/pages/directory/DirectoryHome';
 import { DirectoryCategory } from '@/pages/directory/DirectoryCategory';
 import { DirectoryListing } from '@/pages/directory/DirectoryListing';
+import { ContactPass } from '@/pages/directory/ContactPass';
 import { AdminPmApplications } from '@/pages/admin/AdminPmApplications';
 import { AdminListings } from '@/pages/admin/AdminListings';
 import { AdminUsers } from '@/pages/admin/AdminUsers';
@@ -104,6 +105,7 @@ function App() {
 
           {MARKETPLACE_ENABLED && (
             <>
+              <Route path="pass" element={<ContactPass />} />
               <Route path="vendor/onboard" element={<VendorOnboard />} />
               <Route path="vendor" element={<VendorShell />}>
                 <Route index element={<VendorOverview />} />

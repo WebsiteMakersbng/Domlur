@@ -115,7 +115,7 @@ export function Header() {
     { label: 'Applications', to: '/applications' },
     { label: 'Messages', to: '/messages' },
     ...(dashboard ? [dashboard] : []),
-    ...(MARKETPLACE_ENABLED ? [{ label: 'My business', to: '/vendor' }] : []),
+    ...(MARKETPLACE_ENABLED ? [{ label: 'Contact pass', to: '/pass' }, { label: 'My business', to: '/vendor' }] : []),
     { label: 'My Profile', to: '/profile' },
   ];
 
