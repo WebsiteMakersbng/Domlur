@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Lead;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class LeadController extends Controller
 {
@@ -65,10 +66,20 @@ class LeadController extends Controller
         $user = $request->user('sanctum');
 
         $data = $request->validate([
-            'listing_id' => ['required', 'exists:listings,id'],
+            // Only publicly visible (approved) listings take enquiries. A missing id and an
+            // unapproved listing fail identically, so this can't be used to discover that a
+            // pending/rejected listing exists (same non-disclosure rule as the detail page).
+            'listing_id' => ['required', 'integer', Rule::exists('listings', 'id')->where('status', 'approved')],
             'name' => [$user ? 'sometimes' : 'required', 'string', 'max:150'],
-            'phone' => [$user ? 'nullable' : 'required', 'string', 'max:20'],
-            'message' => ['nullable', 'string'],
+            'phone' => [$user ? 'nullable' : 'required', 'string', 'max:20', function (string $attribute, mixed $value, \Closure $fail) {
+                // Lenient on purpose so every existing client keeps working: digits plus the
+                // usual separators ("+91 99988 87777", "(080) 4123-4567"), 7-15 digits in all.
+                $digits = preg_match_all('/\d/', $value);
+                if (! preg_match('/^[0-9+\-\s()]+$/', $value) || $digits < 7 || $digits > 15) {
+                    $fail('Enter a valid phone number.');
+                }
+            }],
+            'message' => ['nullable', 'string', 'max:2000'],
             'preferred_move_date' => ['nullable', 'date'],
             'occupancy' => ['nullable', 'string', 'max:50'],
             'source' => ['nullable', 'in:interest,inquiry'],

@@ -307,8 +307,9 @@ Route::prefix('v1')->group(function () {
     // the controller is what authenticates the request, not a user session.
     Route::post('/rent-payments/razorpay-webhook', [RentPaymentController::class, 'handleWebhook']);
 
-    // Public — a prospective tenant contacting an owner needs no account.
-    Route::post('/leads', [LeadController::class, 'store']);
+    // Public — a prospective tenant contacting an owner needs no account. Throttled by the
+    // dedicated 'leads' limiter (AppServiceProvider) since anyone can call it.
+    Route::post('/leads', [LeadController::class, 'store'])->middleware('throttle:leads');
     Route::get('/reviews', [ReviewController::class, 'index']);
     Route::get('/reviews/summary', [ReviewController::class, 'summary']);
 
