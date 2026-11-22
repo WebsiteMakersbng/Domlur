@@ -1,6 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { Layout } from '@/components/layout/Layout';
-import { RequireAuth, RequireRole } from '@/routes/RequireAuth';
+import { RequireAuth, RequirePermission, RequireRole } from '@/routes/RequireAuth';
 import { RequireTechAuth } from '@/routes/RequireTechAuth';
 import { ROLES } from '@/types/models';
 import { Home } from '@/pages/public/Home';
@@ -36,7 +36,18 @@ import { TechLayout } from '@/pages/technician/TechLayout';
 import { TechLogin } from '@/pages/technician/TechLogin';
 import { TechJobs } from '@/pages/technician/TechJobs';
 import { TechJobDetail } from '@/pages/technician/TechJobDetail';
-import { AdminLayout } from '@/pages/admin/AdminLayout';
+import { AdminIndex, AdminLayout } from '@/pages/admin/AdminLayout';
+import { AdminMarketplaceVendors } from '@/pages/admin/AdminMarketplaceVendors';
+import { AdminListingReview } from '@/pages/admin/AdminListingReview';
+import { AdminBannerReview } from '@/pages/admin/AdminBannerReview';
+import { VendorShell } from '@/pages/vendor/VendorShell';
+import { VendorOnboard } from '@/pages/vendor/VendorOnboard';
+import { VendorOverview } from '@/pages/vendor/VendorOverview';
+import { VendorProfile } from '@/pages/vendor/VendorProfile';
+import { VendorServices } from '@/pages/vendor/VendorServices';
+import { VendorBanners } from '@/pages/vendor/VendorBanners';
+import { VendorBilling } from '@/pages/vendor/VendorBilling';
+import { VendorSupport } from '@/pages/vendor/VendorSupport';
 import { MARKETPLACE_ENABLED } from '@/lib/flags';
 import { DirectoryHome } from '@/pages/directory/DirectoryHome';
 import { DirectoryCategory } from '@/pages/directory/DirectoryCategory';
@@ -91,6 +102,20 @@ function App() {
           <Route path="notifications" element={<Notifications />} />
           <Route path="profile" element={<Profile />} />
 
+          {MARKETPLACE_ENABLED && (
+            <>
+              <Route path="vendor/onboard" element={<VendorOnboard />} />
+              <Route path="vendor" element={<VendorShell />}>
+                <Route index element={<VendorOverview />} />
+                <Route path="profile" element={<VendorProfile />} />
+                <Route path="services" element={<VendorServices />} />
+                <Route path="banners" element={<VendorBanners />} />
+                <Route path="billing" element={<VendorBilling />} />
+                <Route path="support" element={<VendorSupport />} />
+              </Route>
+            </>
+          )}
+
           <Route element={<RequireRole roles={[ROLES.TENANT]} />}>
             <Route path="tenant" element={<TenantDashboard />} />
           </Route>
@@ -113,17 +138,35 @@ function App() {
             </Route>
           </Route>
 
-          <Route element={<RequireRole roles={[ROLES.SUPER_ADMIN, ROLES.MODERATOR]} />}>
+          <Route
+            element={<RequireRole roles={MARKETPLACE_ENABLED ? [ROLES.SUPER_ADMIN, ROLES.MODERATOR, ROLES.SUPPORT, ROLES.BILLING] : [ROLES.SUPER_ADMIN, ROLES.MODERATOR]} />}
+          >
             <Route path="admin" element={<AdminLayout />}>
-              <Route index element={<AdminPmApplications />} />
-              <Route path="pm-applications" element={<AdminPmApplications />} />
-              <Route path="listings" element={<AdminListings />} />
-              <Route path="users" element={<AdminUsers />} />
-              <Route path="reviews" element={<AdminReviews />} />
-              <Route path="coupons" element={<AdminCoupons />} />
-              <Route path="settings" element={<AdminSettings />} />
-              <Route path="reports" element={<AdminReports />} />
-              <Route path="audit-log" element={<AdminAuditLog />} />
+              <Route index element={<AdminIndex />} />
+
+              {/* Original property admin: unchanged, super admin + moderator only. */}
+              <Route element={<RequireRole roles={[ROLES.SUPER_ADMIN, ROLES.MODERATOR]} />}>
+                <Route path="pm-applications" element={<AdminPmApplications />} />
+                <Route path="listings" element={<AdminListings />} />
+                <Route path="users" element={<AdminUsers />} />
+                <Route path="reviews" element={<AdminReviews />} />
+                <Route path="coupons" element={<AdminCoupons />} />
+                <Route path="settings" element={<AdminSettings />} />
+                <Route path="reports" element={<AdminReports />} />
+                <Route path="audit-log" element={<AdminAuditLog />} />
+              </Route>
+
+              {MARKETPLACE_ENABLED && (
+                <>
+                  <Route element={<RequirePermission permissions={['marketplace.vendors.view']} />}>
+                    <Route path="vendors" element={<AdminMarketplaceVendors />} />
+                  </Route>
+                  <Route element={<RequirePermission permissions={['marketplace.content.review']} />}>
+                    <Route path="listing-review" element={<AdminListingReview />} />
+                    <Route path="banner-review" element={<AdminBannerReview />} />
+                  </Route>
+                </>
+              )}
             </Route>
           </Route>
         </Route>

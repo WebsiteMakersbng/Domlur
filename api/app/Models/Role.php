@@ -12,6 +12,8 @@ class Role extends Model
     public const TENANT = 'tenant';
     public const TECHNICIAN = 'technician';
     public const USER = 'user';
+    public const SUPPORT = 'support';
+    public const BILLING = 'billing';
 
     protected $fillable = ['slug', 'display_name'];
 

@@ -266,6 +266,8 @@ class AuthController extends Controller
             'phone_required' => is_null($user->phone) && ! is_null($user->firebase_uid),
             // API shape change: plural, since a user can hold multiple roles now.
             'roles' => $user->roles()->pluck('slug'),
+            // Marketplace staff permissions (empty for everyone who is not marketplace staff).
+            'permissions' => $user->permissions(),
             'is_verified' => (bool) ($user->email_verified_at || $user->phone_verified_at),
         ];
     }

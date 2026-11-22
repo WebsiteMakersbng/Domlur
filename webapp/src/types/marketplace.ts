@@ -56,3 +56,146 @@ export interface CatalogPage {
   per_page: number;
   last_page: number;
 }
+
+// ---- Slice 2: vendor portal + staff queues ---------------------------------
+
+export type VendorStatus = 'draft' | 'submitted' | 'verified' | 'rejected' | 'suspended';
+export type PlanState = 'unpaid' | 'active' | 'expired' | 'scheduled';
+export type ListingStatus = 'draft' | 'pending' | 'published' | 'rejected' | 'archived';
+export type BannerStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'stopped';
+
+export interface Vendor {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  category: { slug: string; name: string } | null;
+  locality: { id: number; name: string } | null;
+  status: VendorStatus;
+  status_reason: string | null;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  suspended_at: string | null;
+  /** Name/description edits of a verified business waiting for staff review (owner and review staff only). */
+  pending_profile?: { name?: string; description?: string | null } | null;
+  pending_profile_at?: string | null;
+  contact?: { phone: string | null; email: string | null; consent_at: string | null } | null;
+}
+
+export interface Plan {
+  state: PlanState;
+  has_renewed: boolean;
+  starts_at: string | null;
+  expires_at: string | null;
+  days_left: number | null;
+  limits: { listings: number; banners: number };
+  usage: { listings: number; banners: number };
+  remaining: { listings: number; banners: number };
+}
+
+export interface VendorSummary extends Vendor {
+  role: 'owner' | 'staff';
+  plan_state: PlanState;
+}
+
+export interface VendorDetail {
+  vendor: Vendor;
+  plan: Plan;
+  listing_counts: Record<string, number>;
+  banner_counts: Record<string, number>;
+}
+
+export interface VendorListing {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string | null;
+  description: string | null;
+  category: { slug: string; name: string } | null;
+  locality_id: number | null;
+  attributes: Record<string, string | number | boolean | string[]>;
+  status: ListingStatus;
+  review_reason: string | null;
+  submitted_at: string | null;
+  published_at: string | null;
+  has_pending_revision: boolean | null;
+  flags?: string[];
+}
+
+export interface VendorBanner {
+  id: number;
+  title: string;
+  alt_text: string;
+  target_url: string;
+  placement: string;
+  starts_at: string;
+  ends_at: string;
+  status: BannerStatus;
+  review_reason: string | null;
+  submitted_at: string | null;
+  image_url: string;
+  flags?: string[];
+}
+
+export interface CategoryField extends CatalogFilter {
+  is_required: boolean;
+}
+
+export interface PublicBanner {
+  id: number;
+  title: string;
+  alt_text: string;
+  target_url: string;
+  image_url: string;
+  sponsored: boolean;
+  advertiser: string;
+}
+
+// staff
+export interface StaffVendorRow extends Vendor {
+  age_hours: number | null;
+  plan_state: PlanState;
+  next_action: string | null;
+}
+
+export interface StaffVendorDetail {
+  vendor: Vendor;
+  plan: Plan;
+  listing_counts: Record<string, number>;
+  banner_counts: Record<string, number>;
+  profile_flags?: string[];
+  can: { review: boolean; suspend: boolean; grant: boolean };
+}
+
+export interface QueueItem {
+  kind: 'listing' | 'revision';
+  id: number;
+  listing_id?: number;
+  title: string;
+  summary: string | null;
+  category: string | null;
+  submitted_at: string | null;
+  age_hours: number | null;
+  flags: string[];
+  vendor: { id: number; name: string; status: VendorStatus; plan_state: PlanState } | null;
+  next_action: string;
+}
+
+export interface BannerQueueItem extends VendorBanner {
+  vendor: { id: number; name: string; status: VendorStatus; plan_state: PlanState } | null;
+  age_hours: number | null;
+  slot_conflicts: number[];
+  next_action: string | null;
+}
+
+export interface EntitlementRow {
+  id: number;
+  status: string;
+  source: string;
+  starts_at: string;
+  ends_at: string;
+  listing_limit: number;
+  banner_limit: number;
+  reason: string | null;
+  granted_by: string | null;
+}

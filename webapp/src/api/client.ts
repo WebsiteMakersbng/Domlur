@@ -107,7 +107,26 @@ async function send<T>(path: string, init: RequestInit, query?: Query): Promise<
   return (await sendWithMeta<T>(path, init, query)).data;
 }
 
+/** Fetches a protected binary (e.g. a banner creative) with the login token — an <img> tag cannot send one. */
+async function fetchBlob(path: string): Promise<Blob> {
+  const token = getToken();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ApiException('network_error', 'Cannot reach the server. Check that the API is running.');
+  }
+  if (!res.ok) throw new ApiException('not_found', 'Image unavailable.', res.status);
+  return res.blob();
+}
+
+/** Absolute URL for a public API path such as a sponsored banner image. */
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 export const api = {
+  blob: fetchBlob,
   get: <T>(path: string, query?: Query) => send<T>(path, { method: 'GET' }, query),
   getWithMeta: <T>(path: string, query?: Query) => sendWithMeta<T>(path, { method: 'GET' }, query),
   post: <T>(path: string, body?: unknown, query?: Query) =>

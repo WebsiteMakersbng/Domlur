@@ -113,6 +113,8 @@ export interface User {
   phone: string | null;
   phone_required?: boolean;
   roles: string[];
+  /** Marketplace staff permissions (empty for everyone who is not marketplace staff). */
+  permissions?: string[];
   reveals_used?: number;
   reveals_allowed?: number;
   listing_count?: number;
@@ -127,4 +129,6 @@ export const ROLES = {
   TENANT: 'tenant',
   TECHNICIAN: 'technician',
   USER: 'user',
+  SUPPORT: 'support',
+  BILLING: 'billing',
 } as const;

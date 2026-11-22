@@ -4,6 +4,7 @@ import { ChevronDown, MapPin, Menu, Plus, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { BrandLogo } from '@/components/BrandLogo';
 import { ROLES } from '@/types/models';
+import { MARKETPLACE_ENABLED } from '@/lib/flags';
 
 type MenuLink = { label: string; to: string };
 type MenuGroup = { label: string; items: MenuLink[] };
@@ -45,6 +46,7 @@ const COMMUNITY: MenuGroup = {
 // there's no technician branch here; hasRole(ROLES.TECHNICIAN) can never be true.
 function dashboardLinkFor(hasRole: (...r: string[]) => boolean): MenuLink | null {
   if (hasRole(ROLES.SUPER_ADMIN, ROLES.MODERATOR)) return { to: '/admin/pm-applications', label: 'Admin' };
+  if (MARKETPLACE_ENABLED && hasRole(ROLES.SUPPORT, ROLES.BILLING)) return { to: '/admin', label: 'Staff area' };
   if (hasRole(ROLES.PROPERTY_MANAGER)) return { to: '/pm', label: 'PM Dashboard' };
   if (hasRole(ROLES.TENANT)) return { to: '/tenant', label: 'My Tenancy' };
   return null;
@@ -113,6 +115,7 @@ export function Header() {
     { label: 'Applications', to: '/applications' },
     { label: 'Messages', to: '/messages' },
     ...(dashboard ? [dashboard] : []),
+    ...(MARKETPLACE_ENABLED ? [{ label: 'My business', to: '/vendor' }] : []),
     { label: 'My Profile', to: '/profile' },
   ];
 
@@ -127,7 +130,7 @@ export function Header() {
             <ChevronDown className="h-3 w-3" />
           </span>
           <div className="flex items-center gap-3 sm:gap-4">
-            <Link to="/become-pm" className="hidden hover:text-brand-amber sm:inline">List Your Business</Link>
+            <Link to={MARKETPLACE_ENABLED ? '/vendor' : '/become-pm'} className="hidden hover:text-brand-amber sm:inline">List Your Business</Link>
             <span className="hidden text-white/30 sm:inline">|</span>
             <a href="mailto:hello@domlur.com" className="hidden hover:text-brand-amber sm:inline">Advertise With Us</a>
             <span className="hidden text-white/30 sm:inline">|</span>

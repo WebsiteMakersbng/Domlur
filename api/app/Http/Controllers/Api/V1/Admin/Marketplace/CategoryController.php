@@ -199,7 +199,7 @@ class CategoryController extends Controller
 
     private function deny(Request $request)
     {
-        return $request->user()?->isSuperAdmin()
+        return $request->user()?->hasPermission('marketplace.categories.manage')
             ? null
             : ApiResponse::error('forbidden', 'Only a super admin can manage marketplace categories.', 403);
     }

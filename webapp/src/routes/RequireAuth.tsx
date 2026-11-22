@@ -19,3 +19,13 @@ export function RequireRole({ roles }: { roles: string[] }) {
 
   return <Outlet />;
 }
+
+/** Allows staff holding ANY of the given marketplace permissions (server enforces the same check). */
+export function RequirePermission({ permissions }: { permissions: string[] }) {
+  const { user, loading } = useAuth();
+
+  if (loading) return null;
+  if (!permissions.some((p) => user?.permissions?.includes(p))) return <Navigate to="/" replace />;
+
+  return <Outlet />;
+}

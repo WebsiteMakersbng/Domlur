@@ -80,6 +80,12 @@ class User extends Authenticatable
         return $this->hasMany(Announcement::class, 'posted_by');
     }
 
+    /** Businesses this user may act for (the ONLY source of vendor access). */
+    public function vendors()
+    {
+        return $this->belongsToMany(Vendor::class, 'vendor_members')->withPivot('role')->withTimestamps();
+    }
+
     /** Memoized per-instance so repeated calls in one request don't re-query. */
     private ?\Illuminate\Support\Collection $roleSlugsCache = null;
 
@@ -91,6 +97,34 @@ class User extends Authenticatable
     public function hasRole(string ...$slugs): bool
     {
         return $this->roleSlugs()->intersect($slugs)->isNotEmpty();
+    }
+
+    /**
+     * Marketplace staff permissions derived from roles via config/permissions.php.
+     * super_admin ('*') gets every known permission; unknown roles get none.
+     *
+     * @return array<int, string>
+     */
+    public function permissions(): array
+    {
+        $map = config('permissions.roles', []);
+        $granted = [];
+        foreach ($this->roleSlugs() as $slug) {
+            foreach ($map[$slug] ?? [] as $permission) {
+                if ($permission === '*') {
+                    return config('permissions.known', []);
+                }
+                $granted[$permission] = true;
+            }
+        }
+
+        return array_keys($granted);
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        return in_array($permission, config('permissions.known', []), true)
+            && in_array($permission, $this->permissions(), true);
     }
 
     public function isAdmin(): bool

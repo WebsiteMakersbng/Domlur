@@ -4,6 +4,7 @@ import type {
   CatalogCategoryDetail,
   CatalogListing,
   CatalogPage,
+  PublicBanner,
 } from '@/types/marketplace';
 
 export interface CatalogQuery {
@@ -25,5 +26,6 @@ export const marketplaceApi = {
     const { data, meta } = await api.getWithMeta<CatalogListing[]>('/marketplace/listings', { ...rest, ...(attr ?? {}) });
     return { data, meta: meta as unknown as CatalogPage };
   },
+  banners: (placement = 'home_top') => api.get<PublicBanner[]>('/marketplace/banners', { placement }),
   listing: (slug: string) => api.get<CatalogListing>(`/marketplace/listings/${encodeURIComponent(slug)}`),
 };

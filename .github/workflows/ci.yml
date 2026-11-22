@@ -44,6 +44,41 @@ jobs:
       - run: cp .env.example .env && php artisan key:generate
       - run: php artisan test
 
+  # Test-only job (not a required check): runs the real two-process quota/placement concurrency test
+  # against a throwaway MySQL service container that exists only for this job on the runner. It has no
+  # secrets and no network path to staging or production; the credentials below are dummy values.
+  # --fail-on-skipped makes the job fail if the tests are skipped instead of silently "passing".
+  api-mysql-concurrency:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: api } }
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-disposable-root
+          MYSQL_DATABASE: domlur_concurrency_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-disposable-root"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      CONCURRENCY_DB_CONNECTION: mysql
+      CONCURRENCY_DB_HOST: 127.0.0.1
+      CONCURRENCY_DB_PORT: '3306'
+      CONCURRENCY_DB_DATABASE: domlur_concurrency_test
+      CONCURRENCY_DB_USERNAME: root
+      CONCURRENCY_DB_PASSWORD: ci-disposable-root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.2', extensions: pdo_mysql, coverage: none }
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: vendor/bin/phpunit --filter=MarketplaceQuotaConcurrencyTest --testdox --fail-on-skipped
+
   webapp:
     needs: changes
     if: needs.changes.outputs.webapp == 'true'

@@ -27,6 +27,7 @@ import {
 import { listingsApi } from '@/api/listings';
 import { marketplaceApi } from '@/api/marketplace';
 import { MARKETPLACE_ENABLED } from '@/lib/flags';
+import { apiUrl } from '@/api/client';
 import { categoryIcon } from '@/lib/categoryIcons';
 import { reviewsApi } from '@/api/reviews';
 import { referenceApi } from '@/api/reference';
@@ -133,6 +134,14 @@ export function Home() {
     enabled: MARKETPLACE_ENABLED,
   });
 
+  // One sponsored placement (slice 2): an approved, in-schedule banner from a verified vendor with an active plan.
+  const { data: sponsored } = useQuery({
+    queryKey: ['marketplace', 'banners', 'home_top'],
+    queryFn: () => marketplaceApi.banners('home_top'),
+    enabled: MARKETPLACE_ENABLED,
+  });
+  const sponsoredBanner = sponsored?.[0];
+
   const { data: localities } = useQuery({
     queryKey: ['localities', 'home'],
     queryFn: () => referenceApi.localities(),
@@ -235,7 +244,20 @@ export function Home() {
 
       {/* Top banner ad */}
       <div className="mx-auto max-w-6xl px-4 pt-8">
-        <AdSpace label="Top Banner Ad Space" size="970 × 90" className="h-20 sm:h-24" />
+        {sponsoredBanner ? (
+          <a
+            href={sponsoredBanner.target_url}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            className="relative block overflow-hidden rounded-lg border border-brand-hairline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
+          >
+            <img src={apiUrl(sponsoredBanner.image_url)} alt={sponsoredBanner.alt_text} className="h-20 w-full object-cover sm:h-24" />
+            <span className="absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Sponsored</span>
+            <span className="sr-only"> — sponsored by {sponsoredBanner.advertiser}; opens in a new tab</span>
+          </a>
+        ) : (
+          <AdSpace label="Top Banner Ad Space" size="970 × 90" className="h-20 sm:h-24" />
+        )}
       </div>
 
       {/* Popular categories */}

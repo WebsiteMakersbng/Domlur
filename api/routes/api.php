@@ -34,6 +34,14 @@ use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\TechnicianController;
 use App\Http\Controllers\Api\V1\VisitRequestController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\BannerReviewController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\EntitlementController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\ListingReviewController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\VendorReviewController;
+use App\Http\Controllers\Api\V1\Marketplace\BannerController as PublicBannerController;
+use App\Http\Controllers\Api\V1\Vendor\BannerController as VendorBannerController;
+use App\Http\Controllers\Api\V1\Vendor\BusinessController as VendorBusinessController;
+use App\Http\Controllers\Api\V1\Vendor\ListingController as VendorListingController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/test_multipart', function (\Illuminate\Http\Request $request) {
@@ -77,9 +85,82 @@ Route::prefix('v1')->group(function () {
         Route::get('/categories/{slug}', [CatalogCategoryController::class, 'show']);
         Route::get('/listings', [CatalogListingController::class, 'index']);
         Route::get('/listings/{slug}', [CatalogListingController::class, 'show']);
+        Route::get('/banners', [PublicBannerController::class, 'index']);
+        Route::get('/banners/{id}/image', [PublicBannerController::class, 'image'])->whereNumber('id');
     });
 
-    Route::middleware(['auth:sanctum', 'admin', 'marketplace.enabled'])->prefix('admin/marketplace')->group(function () {
+    // Vendor portal (slice 2). Every {vendor} route is resolved from the caller's own memberships
+    // (EnsureVendorMember): someone else's business, listing or banner is a 404.
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:120,1'])->prefix('vendor')->group(function () {
+        Route::get('/businesses', [VendorBusinessController::class, 'index']);
+        Route::post('/businesses', [VendorBusinessController::class, 'store'])->middleware('throttle:10,1');
+        Route::get('/categories/{slug}/fields', [VendorListingController::class, 'categoryFields']);
+
+        Route::middleware('vendor.member')->scopeBindings()->prefix('businesses/{vendor}')->group(function () {
+            Route::get('/', [VendorBusinessController::class, 'show']);
+            Route::put('/', [VendorBusinessController::class, 'update']);
+            Route::post('/submit', [VendorBusinessController::class, 'submit']);
+
+            Route::get('/listings', [VendorListingController::class, 'index']);
+            Route::post('/listings', [VendorListingController::class, 'store']);
+            Route::get('/listings/{listing}', [VendorListingController::class, 'show']);
+            Route::put('/listings/{listing}', [VendorListingController::class, 'update']);
+            Route::post('/listings/{listing}/submit', [VendorListingController::class, 'submit']);
+            Route::post('/listings/{listing}/archive', [VendorListingController::class, 'archive']);
+            Route::post('/listings/{listing}/restore', [VendorListingController::class, 'restore']);
+
+            Route::get('/banners', [VendorBannerController::class, 'index']);
+            Route::post('/banners', [VendorBannerController::class, 'store']);
+            Route::get('/banners/{banner}', [VendorBannerController::class, 'show']);
+            Route::post('/banners/{banner}', [VendorBannerController::class, 'update']); // multipart-friendly (POST + fields)
+            Route::delete('/banners/{banner}', [VendorBannerController::class, 'destroy']);
+            Route::post('/banners/{banner}/submit', [VendorBannerController::class, 'submit']);
+            Route::post('/banners/{banner}/withdraw', [VendorBannerController::class, 'withdraw']);
+            Route::get('/banners/{banner}/image', [VendorBannerController::class, 'image']);
+        });
+    });
+
+    // Staff (slice 2). Separate permissions: moderation, support (read-only), billing, super-admin.
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:240,1'])->prefix('admin/marketplace')->group(function () {
+        Route::middleware('permission:marketplace.vendors.view')->group(function () {
+            Route::get('/vendors', [VendorReviewController::class, 'index']);
+            Route::get('/vendors/{vendor}', [VendorReviewController::class, 'show']);
+        });
+        Route::middleware('permission:marketplace.vendors.review')->group(function () {
+            Route::post('/vendors/{vendor}/verify', [VendorReviewController::class, 'verify']);
+            Route::post('/vendors/{vendor}/reject', [VendorReviewController::class, 'reject']);
+            Route::post('/vendors/{vendor}/profile/approve', [VendorReviewController::class, 'approveProfile']);
+            Route::post('/vendors/{vendor}/profile/reject', [VendorReviewController::class, 'rejectProfile']);
+        });
+        Route::middleware('permission:marketplace.vendors.suspend')->group(function () {
+            Route::get('/vendors/{vendor}/suspension-preview', [VendorReviewController::class, 'suspensionPreview']);
+            Route::post('/vendors/{vendor}/suspend', [VendorReviewController::class, 'suspend']);
+            Route::post('/vendors/{vendor}/reinstate', [VendorReviewController::class, 'reinstate']);
+        });
+
+        Route::middleware('permission:marketplace.content.review')->group(function () {
+            Route::get('/listings/queue', [ListingReviewController::class, 'queue']);
+            Route::get('/listings/{listing}', [ListingReviewController::class, 'show']);
+            Route::post('/listings/{listing}/approve', [ListingReviewController::class, 'approve']);
+            Route::post('/listings/{listing}/reject', [ListingReviewController::class, 'reject']);
+            Route::post('/listing-revisions/{revision}/approve', [ListingReviewController::class, 'approveRevision']);
+            Route::post('/listing-revisions/{revision}/reject', [ListingReviewController::class, 'rejectRevision']);
+
+            Route::get('/banners/queue', [BannerReviewController::class, 'queue']);
+            Route::get('/banners/{banner}/image', [BannerReviewController::class, 'image']);
+            Route::post('/banners/{banner}/approve', [BannerReviewController::class, 'approve']);
+            Route::post('/banners/{banner}/reject', [BannerReviewController::class, 'reject']);
+        });
+        Route::middleware('permission:marketplace.content.stop')->group(function () {
+            Route::post('/listings/{listing}/stop', [ListingReviewController::class, 'stop']);
+            Route::post('/banners/{banner}/stop', [BannerReviewController::class, 'stop']);
+        });
+
+        Route::middleware('permission:marketplace.billing.view')->get('/vendors/{vendor}/entitlements', [EntitlementController::class, 'index']);
+        Route::middleware('permission:marketplace.billing.grant')->post('/vendors/{vendor}/entitlements', [EntitlementController::class, 'store']);
+    });
+
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'permission:marketplace.categories.manage'])->prefix('admin/marketplace')->group(function () {
         Route::get('/categories', [AdminCatalogCategoryController::class, 'index']);
         Route::post('/categories', [AdminCatalogCategoryController::class, 'store']);
         Route::put('/categories/{category}', [AdminCatalogCategoryController::class, 'update']);

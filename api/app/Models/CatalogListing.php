@@ -8,8 +8,9 @@ use Illuminate\Database\Eloquent\Model;
 class CatalogListing extends Model
 {
     protected $fillable = [
-        'category_id', 'city_id', 'locality_id', 'title', 'slug', 'summary', 'description',
+        'vendor_id', 'category_id', 'city_id', 'locality_id', 'title', 'slug', 'summary', 'description',
         'attributes', 'status', 'published_at', 'expires_at', 'refreshed_at',
+        'submitted_at', 'reviewed_by', 'reviewed_at', 'review_reason',
     ];
 
     protected function casts(): array
@@ -19,6 +20,8 @@ class CatalogListing extends Model
             'published_at' => 'datetime',
             'expires_at' => 'datetime',
             'refreshed_at' => 'datetime',
+            'submitted_at' => 'datetime',
+            'reviewed_at' => 'datetime',
         ];
     }
 
@@ -36,7 +39,21 @@ class CatalogListing extends Model
             ->whereNotNull('published_at')
             ->where('published_at', '<=', $now)
             ->where(fn (Builder $w) => $w->whereNull('expires_at')->orWhere('expires_at', '>', $now))
-            ->whereHas('category', fn (Builder $c) => $c->whereNull('archived_at'));
+            ->whereHas('category', fn (Builder $c) => $c->whereNull('archived_at'))
+            // Vendor-owned content is only visible while its vendor is verified (not suspended) AND inside an
+            // active entitlement window. Legacy / demo listings without a vendor are unaffected.
+            ->where(fn (Builder $v) => $v->whereNull('vendor_id')
+                ->orWhereHas('vendor', fn (Builder $x) => $x->publiclyActive()));
+    }
+
+    public function vendor()
+    {
+        return $this->belongsTo(Vendor::class);
+    }
+
+    public function revisions()
+    {
+        return $this->hasMany(CatalogListingRevision::class, 'listing_id');
     }
 
     public function category()

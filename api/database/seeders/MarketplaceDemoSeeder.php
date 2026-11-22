@@ -2,12 +2,19 @@
 
 namespace Database\Seeders;
 
+use App\Models\CatalogBanner;
 use App\Models\CatalogCategory;
 use App\Models\CatalogListing;
+use App\Models\CatalogListingRevision;
 use App\Models\City;
 use App\Models\Locality;
+use App\Models\Role;
+use App\Models\User;
+use App\Models\Vendor;
+use App\Models\VendorEntitlement;
 use App\Support\Catalog\AttributeValidator;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * LOCAL / TEST DEMO DATA ONLY — fictional businesses in a single pilot locality
@@ -15,10 +22,21 @@ use Illuminate\Database\Seeder;
  * Includes a few NON-eligible rows (draft, pending, expired) so counts visibly
  * exclude them.
  *
+ * Also seeds (slice 2) demo STAFF accounts and VENDORS in every plan state so the portal,
+ * review queues and permissions can be tried locally. Logins (local demo only, from the
+ * constants below):
+ *   staff    mod.demo@domlur.test / support.demo@domlur.test / billing.demo@domlur.test  -> STAFF_PASSWORD
+ *   vendors  <state>.vendor@domlur.test (unpaid, active, expired, renewed, suspended, submitted) -> VENDOR_PASSWORD
+ *
  * Run: php artisan db:seed --class=MarketplaceDemoSeeder
  */
 class MarketplaceDemoSeeder extends Seeder
 {
+    // LOCAL DEMO ONLY. This seeder refuses to run in production.
+    public const STAFF_PASSWORD = 'Staff@12345';
+
+    public const VENDOR_PASSWORD = 'Vendor@12345';
+
     public function run(): void
     {
         if (app()->environment('production')) {
@@ -67,5 +85,125 @@ class MarketplaceDemoSeeder extends Seeder
                 'refreshed_at' => $published,
             ]);
         }
+
+        $this->seedStaffAndVendors($city, $domlur, $indiranagar);
+    }
+
+    private function user(string $email, string $name, string $phone, string $password, string $role): User
+    {
+        $u = User::firstOrCreate(['email' => $email], ['name' => $name, 'phone' => $phone, 'password' => $password, 'status' => 'active']);
+        $roleId = Role::where('slug', $role)->value('id');
+        if ($roleId && ! $u->roles()->where('roles.id', $roleId)->exists()) {
+            $u->roles()->attach($roleId);
+        }
+
+        return $u;
+    }
+
+    private function seedStaffAndVendors(City $city, Locality $domlur, Locality $indiranagar): void
+    {
+        $this->user('mod.demo@domlur.test', 'Demo Moderator', '9770000001', self::STAFF_PASSWORD, 'moderator');
+        $this->user('support.demo@domlur.test', 'Demo Support', '9770000002', self::STAFF_PASSWORD, 'support');
+        $this->user('billing.demo@domlur.test', 'Demo Billing', '9770000003', self::STAFF_PASSWORD, 'billing');
+
+        $pg = CatalogCategory::where('slug', 'pg-rentals')->firstOrFail();
+        $svc = CatalogCategory::where('slug', 'home-services')->firstOrFail();
+        $now = now();
+
+        // [state, name, category, status, locality, entitlements[[startDays, endDays]...], listings[[title, status, attrs]], extra]
+        $defs = [
+            'unpaid' => ['Demo Unpaid Stays', $pg, 'verified', $domlur, [], [['Unpaid vendor draft PG', 'draft', ['sharing' => 'Single', 'monthly_rent' => 9000]]]],
+            'active' => ['Demo Active Homes', $pg, 'verified', $domlur, [[-1, 29]], [
+                ['Active vendor PG one', 'published', ['sharing' => '2-sharing', 'gender' => 'Men', 'monthly_rent' => 8000]],
+                ['Active vendor PG two', 'published', ['sharing' => 'Single', 'gender' => 'Women', 'monthly_rent' => 13000]],
+                ['Active vendor PG three (needs review)', 'pending', ['sharing' => '3-sharing', 'monthly_rent' => 6500], 'Call us on 98111 22233 for a discount'],
+            ]],
+            'expired' => ['Demo Expired Services', $svc, 'verified', $domlur, [[-40, -10]], [
+                ['Expired vendor plumbing', 'published', ['service' => 'Plumbing', 'starting_price' => 350]],
+                ['Expired vendor cleaning', 'published', ['service' => 'Cleaning', 'starting_price' => 800]],
+            ]],
+            'renewed' => ['Demo Renewed Repairs', $svc, 'verified', $indiranagar, [[-20, 10], [10, 40]], [
+                ['Renewed vendor AC repair', 'published', ['service' => 'AC repair', 'starting_price' => 499]],
+                ['Renewed vendor electrician', 'published', ['service' => 'Electrical', 'starting_price' => 299]],
+            ]],
+            'suspended' => ['Demo Suspended Gym', CatalogCategory::where('slug', 'gyms-fitness')->firstOrFail(), 'suspended', $domlur, [[-5, 25]], [
+                ['Suspended vendor gym', 'published', ['facility_type' => 'Gym', 'monthly_fee' => 1500]],
+            ]],
+            'submitted' => ['Demo New Cafe', CatalogCategory::where('slug', 'restaurants')->firstOrFail(), 'submitted', $domlur, [], []],
+        ];
+
+        $vendors = [];
+        foreach ($defs as $key => [$name, $category, $status, $locality, $windows, $listings]) {
+            $owner = $this->user("$key.vendor@domlur.test", 'Demo '.ucfirst($key).' Owner', '97800000'.sprintf('%02d', array_search($key, array_keys($defs)) + 10), self::VENDOR_PASSWORD, 'user');
+            $vendor = Vendor::firstOrCreate(['slug' => 'demo-'.$key.'-vendor'], [
+                'name' => $name, 'category_id' => $category->id, 'city_id' => $city->id, 'locality_id' => $locality->id,
+                'description' => "Fictional demo business in the '$key' plan state.", 'status' => $status,
+                'submitted_at' => $status === 'draft' ? null : $now->copy()->subHours($key === 'submitted' ? 26 : 200),
+                'reviewed_at' => in_array($status, ['verified', 'suspended'], true) ? $now->copy()->subDays(30) : null,
+                'status_reason' => $status === 'suspended' ? 'Demo suspension for testing the suspended state.' : null,
+                'suspended_at' => $status === 'suspended' ? $now->copy()->subDays(2) : null,
+            ]);
+            if (! $vendor->members()->where('users.id', $owner->id)->exists()) {
+                $vendor->members()->attach($owner->id, ['role' => 'owner']);
+            }
+            $vendor->contact()->firstOrCreate(['vendor_id' => $vendor->id], ['phone' => '97000'.random_int(10000, 99999), 'email' => "contact-$key@demo-vendor.example", 'consent_at' => $now]);
+
+            if ($vendor->entitlements()->doesntExist()) {
+                foreach ($windows as [$startDays, $endDays]) {
+                    VendorEntitlement::create([
+                        'vendor_id' => $vendor->id, 'starts_at' => $now->copy()->addDays($startDays), 'ends_at' => $now->copy()->addDays($endDays),
+                        'status' => 'active', 'source' => 'test', 'listing_limit' => 5, 'banner_limit' => 1, 'reason' => 'Demo plan state',
+                    ]);
+                }
+            }
+
+            foreach ($listings as $i => $row) {
+                [$title, $lstatus, $attrs] = $row;
+                $slug = 'demo-vendor-'.$key.'-'.($i + 1);
+                CatalogListing::updateOrCreate(['slug' => $slug], [
+                    'vendor_id' => $vendor->id, 'category_id' => $category->id, 'city_id' => $city->id, 'locality_id' => $locality->id,
+                    'title' => $title, 'summary' => $row[3] ?? 'Fictional demo listing.', 'description' => 'Fictional demo data for local development.',
+                    'attributes' => AttributeValidator::clean($category, $attrs), 'status' => $lstatus,
+                    'submitted_at' => in_array($lstatus, ['pending', 'published'], true) ? $now->copy()->subHours(30 - $i) : null,
+                    'published_at' => $lstatus === 'published' ? $now->copy()->subDays(3) : null, 'refreshed_at' => $lstatus === 'published' ? $now->copy()->subDays(1) : null,
+                ]);
+            }
+            $vendors[$key] = $vendor;
+        }
+
+        // A pending content revision on a LIVE listing of the active vendor (review queue: "revision").
+        $live = CatalogListing::where('slug', 'demo-vendor-active-1')->first();
+        if ($live && $live->revisions()->doesntExist()) {
+            CatalogListingRevision::create([
+                'listing_id' => $live->id, 'status' => 'pending', 'submitted_at' => $now->copy()->subHours(6),
+                'data' => ['title' => 'Active vendor PG one (now with meals)', 'summary' => 'Fictional demo listing, updated.', 'description' => $live->description, 'locality_id' => $live->locality_id, 'attributes' => $live->attributes],
+            ]);
+        }
+
+        // Banners: one APPROVED and live (shows on the homepage), one PENDING for the review queue.
+        $this->banner($vendors['active'], 'Demo Active Homes — move in this month', 'approved', $now->copy()->subDay(), $now->copy()->addDays(20), [24, 78, 140]);
+        $this->banner($vendors['renewed'], 'Demo Renewed Repairs — AC service offer', 'pending', $now->copy()->addDays(21), $now->copy()->addDays(40), [120, 60, 20]);
+    }
+
+    /** Draws a simple 970x90 strip with GD so the demo needs no binary asset in the repo. */
+    private function banner(Vendor $vendor, string $title, string $status, $starts, $ends, array $rgb): void
+    {
+        if (CatalogBanner::where('vendor_id', $vendor->id)->where('title', $title)->exists() || ! function_exists('imagecreatetruecolor')) {
+            return;
+        }
+        $img = imagecreatetruecolor(970, 90);
+        imagefill($img, 0, 0, imagecolorallocate($img, ...$rgb));
+        imagestring($img, 5, 24, 36, $title.'  |  fictional demo banner', imagecolorallocate($img, 255, 255, 255));
+        ob_start();
+        imagepng($img);
+        $png = ob_get_clean();
+        $path = "banners/{$vendor->id}/demo-".substr(md5($title), 0, 8).'.png';
+        Storage::disk('local')->put($path, $png);
+
+        CatalogBanner::create([
+            'vendor_id' => $vendor->id, 'title' => $title, 'alt_text' => $title, 'image_path' => $path, 'image_mime' => 'image/png',
+            'target_url' => 'https://example.com/demo-offer', 'placement' => 'home_top', 'starts_at' => $starts, 'ends_at' => $ends,
+            'status' => $status, 'submitted_at' => now()->subHours(4),
+        ]);
     }
 }

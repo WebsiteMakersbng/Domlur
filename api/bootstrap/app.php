@@ -26,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => null);
         $middleware->alias([
             'admin' => \App\Http\Middleware\EnsureIsAdmin::class,
+            'vendor.member' => \App\Http\Middleware\EnsureVendorMember::class,
+            'permission' => \App\Http\Middleware\EnsurePermission::class,
             'marketplace.enabled' => \App\Http\Middleware\EnsureMarketplaceEnabled::class,
         ]);
     })
