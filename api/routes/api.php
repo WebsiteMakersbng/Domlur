@@ -49,10 +49,6 @@ use App\Http\Controllers\Api\V1\Vendor\BusinessController as VendorBusinessContr
 use App\Http\Controllers\Api\V1\Vendor\ListingController as VendorListingController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/test_multipart', function (\Illuminate\Http\Request $request) {
-    return response()->json($request->all());
-});
-
 Route::prefix('v1')->group(function () {
     Route::get('/ping', fn () => \App\Support\ApiResponse::ok([
         'service' => 'FlatXHub API',

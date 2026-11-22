@@ -17,7 +17,7 @@ class ListingController extends Controller
     /**
      * Browsing and full detail are always public — the legacy site behind
      * this rebuild hard-walled everything behind login; we deliberately
-     * don't. Only the contact reveal below is gated.
+     * don't. Only the contact reveal below is gated. Detail is public for *approved* listings; see show().
      */
     public function index(Request $request)
     {
@@ -114,6 +114,12 @@ class ListingController extends Controller
 
     public function show(Request $request, Listing $listing)
     {
+        // Detail is public for approved listings only. A pending/rejected/other listing answers 404 (not 403) to
+        // everyone but its owner and staff, so its existence is not disclosed and its view counter is not touched.
+        if (! \App\Policies\ListingPolicy::canView($request->user('sanctum'), $listing)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(Listing::class, [$listing->id]);
+        }
+
         $listing->load(['locality', 'city', 'owner', 'photos', 'amenities', 'pgSharingOptions']);
         $listing->increment('views');
 
@@ -382,6 +388,12 @@ class ListingController extends Controller
     public function revealContact(Request $request, Listing $listing)
     {
         $user = $request->user();
+
+        // Same visibility rule as show(): a listing the caller may not see answers 404 *before* any quota is read or
+        // spent and before any contact detail is touched, so a pending/rejected/expired listing leaks nothing.
+        if (! \App\Policies\ListingPolicy::canView($user, $listing)) {
+            throw (new \Illuminate\Database\Eloquent\ModelNotFoundException)->setModel(Listing::class, [$listing->id]);
+        }
 
         $already = ContactReveal::where('user_id', $user->id)->where('listing_id', $listing->id)->exists();
         $allowed = config('flatxhub.quota.free_contact_reveals');

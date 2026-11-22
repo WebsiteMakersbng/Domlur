@@ -23,6 +23,25 @@ class ListingPolicy
         return $user->isPropertyManager() || $user->isAdmin();
     }
 
+    /**
+     * Detail visibility. Approved listings are public. Anything else (pending, rejected, expired, draft, …) is only
+     * for its owner and for staff, so moderation and the owner's own preview keep working. Callers that may have no
+     * signed-in viewer should use {@see self::canView()}.
+     */
+    public function view(?User $user, Listing $listing): bool
+    {
+        return self::canView($user, $listing);
+    }
+
+    public static function canView(?User $user, Listing $listing): bool
+    {
+        if ($listing->status === 'approved') {
+            return true;
+        }
+
+        return $user !== null && ($user->id === $listing->owner_id || $user->isAdmin());
+    }
+
     public function update(User $user, Listing $listing): bool
     {
         return $user->id === $listing->owner_id || $user->isAdmin();
