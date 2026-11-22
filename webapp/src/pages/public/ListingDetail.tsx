@@ -133,10 +133,22 @@ export function ListingDetail() {
         message: leadForm.message,
       }),
     onSuccess: () => {
-      setNotice('Thanks — the owner will be in touch.');
+      // A guest has no inbox, so the owner follows up by phone; a signed-in user is messaged in-app.
+      setNotice(
+        isAuthenticated
+          ? 'Thanks — the owner will message you here on FlatXHub.'
+          : 'Thanks — the owner will be in touch.',
+      );
       setLeadForm({ name: '', phone: '', message: '' });
     },
-    onError: (err) => setNotice(err instanceof ApiException ? firstFieldError(err) ?? err.message : 'Something went wrong.'),
+    onError: (err) =>
+      setNotice(
+        err instanceof ApiException
+          ? err.status === 429
+            ? 'Too many enquiries. Please try again in a moment.'
+            : firstFieldError(err) ?? err.message
+          : 'Something went wrong.',
+      ),
   });
 
   if (isLoading) return <div className="mx-auto max-w-6xl px-4 py-12 text-brand-muted">Loading…</div>;
