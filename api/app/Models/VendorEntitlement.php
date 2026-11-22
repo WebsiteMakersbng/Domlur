@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class VendorEntitlement extends Model
 {
     protected $fillable = [
-        'vendor_id', 'starts_at', 'ends_at', 'status', 'source', 'listing_limit', 'banner_limit', 'reason', 'granted_by',
+        'vendor_id', 'starts_at', 'ends_at', 'status', 'source', 'listing_limit', 'banner_limit', 'reason', 'granted_by', 'order_id',
     ];
 
     protected function casts(): array

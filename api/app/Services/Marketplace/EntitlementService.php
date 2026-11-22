@@ -7,7 +7,10 @@ use App\Models\CatalogListing;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEntitlement;
+use App\Models\MarketplaceOrder;
+use App\Models\MarketplacePlan;
 use App\Services\Audit\AuditLogger;
+use App\Services\Marketplace\Billing\PurchaseWindow;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
@@ -122,6 +125,32 @@ class EntitlementService
         $this->audit->log('marketplace.entitlement_granted', $actor, $vendor, [
             'entitlement_id' => $e->id, 'starts_at' => $start->toIso8601String(), 'ends_at' => $end->toIso8601String(),
             'listing_limit' => $e->listing_limit, 'banner_limit' => $e->banner_limit, 'reason' => $e->reason, 'source' => $e->source,
+        ]);
+
+        return $e;
+    }
+
+    /**
+     * A window bought through a verified marketplace order. Called inside the fulfilment transaction with the vendor
+     * row locked. Early renewal adds the plan's days to the existing expiry; late renewal starts now. Idempotent per
+     * order (vendor_entitlements.order_id is unique).
+     */
+    public function grantFromOrder(Vendor $vendor, User $payer, MarketplaceOrder $order, MarketplacePlan $plan): VendorEntitlement
+    {
+        $existing = VendorEntitlement::where('order_id', $order->id)->first();
+        if ($existing) {
+            return $existing;
+        }
+        $latestEnd = $vendor->entitlements()->where('status', 'active')->max('ends_at');
+        [$start, $end] = PurchaseWindow::next($latestEnd, $plan->duration_days);
+
+        $e = VendorEntitlement::create([
+            'vendor_id' => $vendor->id, 'starts_at' => $start, 'ends_at' => $end, 'status' => 'active', 'source' => 'purchase',
+            'listing_limit' => (int) $plan->listing_limit, 'banner_limit' => (int) $plan->banner_limit,
+            'reason' => 'Sandbox purchase '.$order->uuid, 'granted_by' => null, 'order_id' => $order->id,
+        ]);
+        $this->audit->log('marketplace.entitlement_purchased', $payer, $vendor, [
+            'entitlement_id' => $e->id, 'order_id' => $order->id, 'starts_at' => $start->toIso8601String(), 'ends_at' => $end->toIso8601String(),
         ]);
 
         return $e;

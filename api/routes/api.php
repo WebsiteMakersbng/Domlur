@@ -39,6 +39,10 @@ use App\Http\Controllers\Api\V1\Admin\Marketplace\EntitlementController;
 use App\Http\Controllers\Api\V1\Admin\Marketplace\ListingReviewController;
 use App\Http\Controllers\Api\V1\Admin\Marketplace\VendorReviewController;
 use App\Http\Controllers\Api\V1\Marketplace\BannerController as PublicBannerController;
+use App\Http\Controllers\Api\V1\Marketplace\BillingController as MarketplaceBillingController;
+use App\Http\Controllers\Api\V1\Marketplace\BillingWebhookController;
+use App\Http\Controllers\Api\V1\Vendor\BillingController as VendorBillingController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\BillingOrderController;
 use App\Http\Controllers\Api\V1\Vendor\BannerController as VendorBannerController;
 use App\Http\Controllers\Api\V1\Vendor\BusinessController as VendorBusinessController;
 use App\Http\Controllers\Api\V1\Vendor\ListingController as VendorListingController;
@@ -101,6 +105,10 @@ Route::prefix('v1')->group(function () {
             Route::put('/', [VendorBusinessController::class, 'update']);
             Route::post('/submit', [VendorBusinessController::class, 'submit']);
 
+            Route::get('/billing', [VendorBillingController::class, 'show']);
+            Route::post('/billing/orders', [VendorBillingController::class, 'createOrder']);
+            Route::get('/billing/orders/{order}', [VendorBillingController::class, 'showOrder']);
+
             Route::get('/listings', [VendorListingController::class, 'index']);
             Route::post('/listings', [VendorListingController::class, 'store']);
             Route::get('/listings/{listing}', [VendorListingController::class, 'show']);
@@ -119,6 +127,17 @@ Route::prefix('v1')->group(function () {
             Route::get('/banners/{banner}/image', [VendorBannerController::class, 'image']);
         });
     });
+
+    // Marketplace billing (slice 3, sandbox). Separate from rent payments: own tables, routes and secret.
+    Route::middleware(['marketplace.enabled', 'throttle:120,1'])->get('/marketplace/billing/plans', [MarketplaceBillingController::class, 'plans']);
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:60,1'])->prefix('marketplace/billing')->group(function () {
+        Route::get('/customer', [MarketplaceBillingController::class, 'customer']);
+        Route::post('/customer/orders', [MarketplaceBillingController::class, 'createOrder']);
+        Route::get('/orders/{order}', [MarketplaceBillingController::class, 'showOrder']);
+        Route::post('/orders/{order}/sandbox-payment', [MarketplaceBillingController::class, 'simulate']);
+    });
+    // Public: the HMAC signature over the raw body is the only credential.
+    Route::middleware(['marketplace.enabled', 'throttle:300,1'])->post('/marketplace/billing/webhooks/sandbox', [BillingWebhookController::class, 'sandbox']);
 
     // Staff (slice 2). Separate permissions: moderation, support (read-only), billing, super-admin.
     Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:240,1'])->prefix('admin/marketplace')->group(function () {
@@ -156,6 +175,10 @@ Route::prefix('v1')->group(function () {
             Route::post('/banners/{banner}/stop', [BannerReviewController::class, 'stop']);
         });
 
+        Route::middleware('permission:marketplace.billing.view')->group(function () {
+            Route::get('/billing/orders', [BillingOrderController::class, 'index']);
+            Route::get('/billing/orders/{order}', [BillingOrderController::class, 'show']);
+        });
         Route::middleware('permission:marketplace.billing.view')->get('/vendors/{vendor}/entitlements', [EntitlementController::class, 'index']);
         Route::middleware('permission:marketplace.billing.grant')->post('/vendors/{vendor}/entitlements', [EntitlementController::class, 'store']);
     });

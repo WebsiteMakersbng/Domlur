@@ -55,6 +55,11 @@ class Vendor extends Model
     }
 
     /** Named to match route parameter {listing} so scoped bindings resolve through this relation. */
+    public function orders()
+    {
+        return $this->hasMany(MarketplaceOrder::class);
+    }
+
     public function listings()
     {
         return $this->hasMany(CatalogListing::class);

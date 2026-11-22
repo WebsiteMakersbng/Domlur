@@ -14,6 +14,23 @@ return [
         'banner_limit' => 1,
     ],
 
+    // Marketplace billing (slice 3). Sandbox only: there is no live payment gateway in this codebase.
+    // This is deliberately separate from rent payments (services.razorpay / RentPaymentController).
+    'billing' => [
+        // Live checkout is OFF and cannot be switched on by configuration alone: no live gateway exists, so
+        // setting this to true only makes order creation answer 503 live_checkout_unavailable.
+        'live_checkout' => (bool) env('MARKETPLACE_LIVE_CHECKOUT', false),
+        // Lets a signed-in payer trigger a SIGNED sandbox payment event for their own order through the same
+        // verification path as the real webhook. Off by default; turn on for demos and tests only.
+        'simulator' => (bool) env('MARKETPLACE_BILLING_SIMULATOR', false),
+        // HMAC-SHA256 secret that signs sandbox provider events. Unrelated to RAZORPAY_WEBHOOK_SECRET.
+        // With no secret configured the webhook refuses every request (503): it never accepts unsigned events.
+        'webhook_secret' => env('MARKETPLACE_BILLING_WEBHOOK_SECRET'),
+        'provider' => 'sandbox',
+        // Reminder thresholds, in days before a plan window ends.
+        'reminder_days' => [7, 3, 1],
+    ],
+
     'banners' => [
         // Seconds a banner approval waits for another approval of the same placement before answering 503.
         'approval_lock_wait' => 10,

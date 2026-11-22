@@ -15,3 +15,7 @@ Schedule::command('leases:remind-expiring')->daily();
 Schedule::command('rent:mark-overdue')->dailyAt('00:30');
 Schedule::command('rent:remind-due')->dailyAt('09:00');
 Schedule::command('maintenance:escalate-stale')->hourly();
+
+// Marketplace plan expiry reminders (7/3/1 days). Hourly so each threshold goes out soon after it is crossed;
+// the reminder ledger makes repeat runs harmless, and the command does nothing while MARKETPLACE_ENABLED is off.
+Schedule::command('marketplace:billing:remind-expiring')->hourly();
