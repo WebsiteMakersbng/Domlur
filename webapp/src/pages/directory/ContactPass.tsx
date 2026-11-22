@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { billingApi } from '@/api/billing';
@@ -28,6 +28,7 @@ export function ContactPass() {
 
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ['pass'], queryFn: billingApi.customer });
 
+  const startInFlight = useRef(false); // a fast double-click fires twice before React re-renders the disabled button
   const start = useMutation({
     mutationFn: () => billingApi.startCustomerOrder(),
     onSuccess: (o) => {
@@ -75,10 +76,12 @@ export function ContactPass() {
             <div><dt className="text-xs font-bold text-brand-muted">Expires</dt><dd className="text-sm font-semibold text-brand-ink" data-testid="pass-expiry">{fmtDate(access.expires_at)} <span className="font-normal text-brand-muted">({access.days_left} days left)</span></dd></div>
             <div>
               <dt className="text-xs font-bold text-brand-muted">Unlocks used</dt>
-              <dd className="text-sm font-semibold text-brand-ink" data-testid="pass-usage">{access.reveals.used} of {access.reveals.limit}</dd>
-              <div role="progressbar" aria-label="Unlocks used" aria-valuemin={0} aria-valuemax={access.reveals.limit} aria-valuenow={access.reveals.used} className="mt-1 h-2 overflow-hidden rounded-full bg-brand-hairline">
-                <div className="h-full bg-brand-navy" style={{ width: `${pct}%` }} />
-              </div>
+              <dd className="text-sm font-semibold text-brand-ink" data-testid="pass-usage">
+                {access.reveals.used} of {access.reveals.limit}
+                <div role="progressbar" aria-label="Unlocks used" aria-valuemin={0} aria-valuemax={access.reveals.limit} aria-valuenow={access.reveals.used} className="mt-1 h-2 overflow-hidden rounded-full bg-brand-hairline">
+                  <div className="h-full bg-brand-navy" style={{ width: `${pct}%` }} />
+                </div>
+              </dd>
             </div>
           </dl>
         ) : access.state === 'expired' ? (
@@ -91,7 +94,7 @@ export function ContactPass() {
           <p className="mt-1 text-xs text-brand-muted">Renewing now adds {plan.duration_days} days after your current expiry: your next period would run to {fmtDate(renewal.new_expires_at)}, with a fresh allowance starting {fmtDate(renewal.new_window_starts_at)}.</p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className={BTN_ORANGE} disabled={start.isPending || (order !== null && order.status !== 'paid' && order.status !== 'failed')} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : cta}</button>
+          <button type="button" className={BTN_ORANGE} disabled={start.isPending || (order !== null && order.status !== 'paid' && order.status !== 'failed')} onClick={() => { if (startInFlight.current) return; startInFlight.current = true; start.mutate(undefined, { onSettled: () => { startInFlight.current = false; } }); }}>{start.isPending ? 'Starting…' : cta}</button>
           {resumable && !order && <button type="button" className={BTN_GHOST} onClick={() => { setOrder(resumable); setStartedHere(true); }}>Continue payment of {resumable.amount}</button>}
           {returnTo && <Link to={returnTo} className="text-sm font-semibold text-brand-navy hover:underline">Back to listing</Link>}
         </div>

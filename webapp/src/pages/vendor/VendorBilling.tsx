@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { billingApi } from '@/api/billing';
 import { useVendor } from './vendorContext';
@@ -20,10 +20,12 @@ function Meter({ label, used, limit }: { label: string; used: number; limit: num
   return (
     <div>
       <dt className="text-xs font-bold text-brand-muted">{label}</dt>
-      <dd className="text-sm font-semibold text-brand-ink">{used} of {limit} used</dd>
-      <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} className="mt-1 h-2 overflow-hidden rounded-full bg-brand-hairline">
-        <div className="h-full bg-brand-navy" style={{ width: `${pct}%` }} />
-      </div>
+      <dd className="text-sm font-semibold text-brand-ink">
+        {used} of {limit} used
+        <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={used} className="mt-1 h-2 overflow-hidden rounded-full bg-brand-hairline">
+          <div className="h-full bg-brand-navy" style={{ width: `${pct}%` }} />
+        </div>
+      </dd>
     </div>
   );
 }
@@ -37,6 +39,7 @@ export function VendorBilling() {
   const refresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ['vendor', vendor.id] });
   }, [qc, vendor.id]);
+  const startInFlight = useRef(false); // guards a fast double-click that lands before the button re-renders disabled
   const start = useMutation({ mutationFn: () => billingApi.startVendorOrder(vendor.id), onSuccess: (o) => setOrder(o) });
 
   if (isLoading) return <SkeletonGrid count={2} />;
@@ -80,7 +83,7 @@ export function VendorBilling() {
         {isOwner && !suspended && !verified && <div className="mt-3"><Notice tone="amber" title="Verification needed">Your business must be verified before you can buy a plan.</Notice></div>}
         {isOwner && verified && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button type="button" className={BTN_ORANGE} disabled={start.isPending || (order !== null && order.status !== 'paid' && order.status !== 'failed')} onClick={() => start.mutate()}>{start.isPending ? 'Starting…' : cta}</button>
+            <button type="button" className={BTN_ORANGE} disabled={start.isPending || (order !== null && order.status !== 'paid' && order.status !== 'failed')} onClick={() => { if (startInFlight.current) return; startInFlight.current = true; start.mutate(undefined, { onSettled: () => { startInFlight.current = false; } }); }}>{start.isPending ? 'Starting…' : cta}</button>
             {resumable && !order && <button type="button" className={BTN_GHOST} onClick={() => setOrder(resumable)}>Continue payment of {resumable.amount}</button>}
           </div>
         )}

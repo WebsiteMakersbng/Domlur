@@ -37,25 +37,28 @@ class BillingOrderService
         }
         $plan = $this->plan($audience);
 
-        if ($idempotencyKey !== null) {
-            $same = MarketplaceOrder::where('user_id', $payer->id)->where('idempotency_key', $idempotencyKey)->first();
-            if ($same) {
-                if ($same->plan_id !== $plan->id || $same->vendor_id !== $vendor?->id) {
-                    throw new BillingException('idempotency_conflict', 'That Idempotency-Key was already used for a different purchase.', 409);
+        try {
+            [$order, $created] = DB::transaction(function () use ($payer, $plan, $audience, $vendor, $idempotencyKey) {
+                // Serialise checkout per payer: two simultaneous clicks must not both find "no open order" and each create one.
+                User::whereKey($payer->id)->lockForUpdate()->first();
+
+                if ($idempotencyKey !== null) {
+                    $same = MarketplaceOrder::where('user_id', $payer->id)->where('idempotency_key', $idempotencyKey)->first();
+                    if ($same) {
+                        if ($same->plan_id !== $plan->id || $same->vendor_id !== $vendor?->id) {
+                            throw new BillingException('idempotency_conflict', 'That Idempotency-Key was already used for a different purchase.', 409);
+                        }
+
+                        return [$same, false];
+                    }
                 }
 
-                return [$same, false];
-            }
-        }
+                $open = MarketplaceOrder::where('user_id', $payer->id)->where('plan_id', $plan->id)->where('vendor_id', $vendor?->id)
+                    ->whereIn('status', ['created', 'pending'])->where('created_at', '>', now()->subMinutes(self::REUSE_MINUTES))->latest('id')->first();
+                if ($open) {
+                    return [$open, false];
+                }
 
-        $open = MarketplaceOrder::where('user_id', $payer->id)->where('plan_id', $plan->id)->where('vendor_id', $vendor?->id)
-            ->whereIn('status', ['created', 'pending'])->where('created_at', '>', now()->subMinutes(self::REUSE_MINUTES))->latest('id')->first();
-        if ($open) {
-            return [$open, false];
-        }
-
-        try {
-            $order = DB::transaction(function () use ($payer, $plan, $audience, $vendor, $idempotencyKey) {
                 $order = MarketplaceOrder::create([
                     'plan_id' => $plan->id, 'audience' => $audience, 'user_id' => $payer->id, 'vendor_id' => $vendor?->id,
                     'amount_paise' => $plan->price_paise, 'currency' => $plan->currency, 'status' => 'created',
@@ -63,11 +66,15 @@ class BillingOrderService
                 ]);
                 $order->update(['provider_order_id' => $this->gateway->createOrder($order)]);
 
-                return $order;
+                return [$order, true];
             });
         } catch (UniqueConstraintViolationException) {
-            // A parallel request with the same Idempotency-Key won the race: hand back its order.
+            // Backstop: the unique (user_id, idempotency_key) index caught a parallel request that slipped past the lock.
             return [MarketplaceOrder::where('user_id', $payer->id)->where('idempotency_key', $idempotencyKey)->firstOrFail(), false];
+        }
+
+        if (! $created) {
+            return [$order, false];
         }
 
         $this->audit->log('marketplace.order_created', $payer, $order, ['plan' => $plan->code, 'amount_paise' => $order->amount_paise, 'vendor_id' => $vendor?->id]);

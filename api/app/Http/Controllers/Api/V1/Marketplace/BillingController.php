@@ -69,7 +69,8 @@ class BillingController extends Controller
     public function simulate(Request $request, MarketplaceOrder $order, PaymentEventProcessor $processor)
     {
         $secret = config('marketplace.billing.webhook_secret');
-        if (! config('marketplace.billing.simulator') || ! $secret || config('marketplace.billing.live_checkout') || $order->user_id !== $request->user()->id) {
+        // Defence in depth: the simulator can never run in a production environment, whatever the flag says.
+        if (app()->environment('production') || ! config('marketplace.billing.simulator') || ! $secret || config('marketplace.billing.live_checkout') || $order->user_id !== $request->user()->id) {
             return ApiResponse::error('not_found', 'Not found.', 404);
         }
         $data = $request->validate(['outcome' => ['required', 'in:pending,failed,paid']]);

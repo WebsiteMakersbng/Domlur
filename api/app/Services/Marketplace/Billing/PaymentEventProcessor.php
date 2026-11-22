@@ -161,6 +161,13 @@ class PaymentEventProcessor
         }
 
         $order->update(['fulfilled_at' => now()]);
+        if ($order->audience === 'vendor' && ! $vendor->isVerified()) {
+            // The payer was charged while the business is suspended or otherwise not verified. The window is recorded
+            // (money was taken) but grants nothing public until the business is reinstated; staff decide on a refund.
+            $this->audit->log('marketplace.payment_while_not_verified', $payer, $order, ['vendor_id' => $vendor->id, 'vendor_status' => $vendor->status, 'entitlement_id' => $window->id]);
+            $this->notifications->notify($payer, 'marketplace', 'Payment received while your business is on hold',
+                'We received your payment, but your business is not active right now, so the plan cannot be used until it is reinstated. Please contact support.');
+        }
         $this->audit->log('marketplace.order_paid', $payer, $order, ['plan' => $plan->code, 'ends_at' => $window->ends_at->toIso8601String()]);
         $this->notifications->notify($payer, 'marketplace', 'Payment received',
             'Your plan is active until '.$window->ends_at->copy()->timezone('Asia/Kolkata')->format('j M Y, g:i A').' IST.');

@@ -114,6 +114,34 @@ class MarketplaceBillingConcurrencyTest extends TestCase
         }
     }
 
+    public function test_a_double_click_checkout_started_twice_at_once_creates_one_open_order(): void
+    {
+        for ($round = 1; $round <= self::ROUNDS; $round++) {
+            $user = User::create(['name' => 'Clicker', 'phone' => '96'.random_int(10000000, 99999999), 'email' => 'click'.uniqid().'@example.test', 'status' => 'active']);
+            $startAt = microtime(true) + 6.0;
+            $script = base_path('tests/Support/concurrent_checkout.php');
+            $procs = array_map(function () use ($script, $startAt, $user) {
+                $p = new Process([PHP_BINARY, $script, (string) $user->id, sprintf('%.6F', $startAt)], base_path(), $this->dbEnv + ['PATH' => getenv('PATH') ?: '']);
+                $p->setTimeout(60);
+                $p->start();
+
+                return $p;
+            }, [1, 2]);
+
+            $ids = [];
+            foreach ($procs as $p) {
+                $p->wait();
+                $decoded = json_decode(strrchr("\n".trim($p->getOutput()), "\n") ?: '', true);
+                $this->assertNotNull($decoded, 'worker produced no result. stdout: '.$p->getOutput().' stderr: '.$p->getErrorOutput());
+                $this->assertContains($decoded['status'], [200, 201], "round $round: both clicks get a usable order");
+                $ids[] = $decoded['id'];
+            }
+
+            $this->assertSame(1, MarketplaceOrder::where('user_id', $user->id)->count(), "round $round: exactly one order exists");
+            $this->assertSame($ids[0], $ids[1], "round $round: both clicks were handed the same order");
+        }
+    }
+
     // ---- harness -------------------------------------------------------------
 
     private function event(string $id, MarketplaceOrder $o, string $paymentId): string

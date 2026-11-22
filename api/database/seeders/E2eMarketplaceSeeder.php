@@ -62,11 +62,14 @@ class E2eMarketplaceSeeder extends Seeder
         $this->customer('repeat@e2e.test', $plan, now()->subDay());                           // active, nothing unlocked yet
         $this->customer('nine@e2e.test', $plan, now()->subDay(), $listings->take(9));         // active, 9 of 10 used
         $this->customer('race@e2e.test', $plan, now()->subDay(), $listings->take(9));         // active, 9 of 10 used (parallel-request test)
+        $this->customer('expiring@e2e.test', $plan, now()->subDays(27));                      // pass ends in 3 days (reminder delivery drill)
+        $this->customer('double@e2e.test');                                                    // never paid: duplicate-checkout test
+        $this->customer('a11y@e2e.test', $plan, now()->subDay());                              // active: accessibility sweep of signed-in pages
 
         // Tokens for the browser tests' API-level steps. /auth/login shares one per-IP throttle bucket with every other
         // throttled route, so a suite that logs in repeatedly would trip it; the journey's own UI login still uses the real form.
         if ($file = env('E2E_TOKENS_FILE')) {
-            $emails = ['unpaid@e2e.test', 'expired@e2e.test', 'repeat@e2e.test', 'nine@e2e.test', 'race@e2e.test', 'fresh.vendor@e2e.test'];
+            $emails = ['unpaid@e2e.test', 'expired@e2e.test', 'repeat@e2e.test', 'nine@e2e.test', 'race@e2e.test', 'fresh.vendor@e2e.test', 'expiring@e2e.test', 'double@e2e.test', 'a11y@e2e.test', 'stay.owner@e2e.test'];
             file_put_contents($file, json_encode(collect($emails)->mapWithKeys(fn ($e) => [$e => User::where('email', $e)->firstOrFail()->createToken('e2e')->plainTextToken])->all()));
         }
     }

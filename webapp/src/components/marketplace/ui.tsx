@@ -7,15 +7,15 @@ export const INPUT =
 export const BTN_PRIMARY =
   'rounded-lg bg-brand-navy px-4 py-2 text-sm font-bold text-white hover:bg-brand-navy-dark disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy';
 export const BTN_ORANGE =
-  'rounded-lg bg-brand-amber px-4 py-2 text-sm font-bold text-white hover:bg-brand-amber-dark disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-amber';
+  'rounded-lg bg-brand-amber px-4 py-2 text-sm font-bold text-brand-ink hover:brightness-95 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-amber';
 export const BTN_GHOST =
   'rounded-lg border border-brand-hairline bg-brand-surface px-3 py-1.5 text-sm font-semibold text-brand-charcoal hover:bg-brand-canvas disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy';
 export const BTN_DANGER =
   'rounded-lg border border-brand-danger/40 px-3 py-1.5 text-sm font-semibold text-brand-danger hover:bg-brand-danger/10 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-danger';
 
 const TONES: Record<string, string> = {
-  green: 'bg-brand-success/10 text-brand-success',
-  amber: 'bg-brand-amber/15 text-brand-amber-dark',
+  green: 'bg-brand-success/10 text-emerald-800',
+  amber: 'bg-brand-amber/15 text-orange-900',
   red: 'bg-brand-danger/10 text-brand-danger',
   navy: 'bg-brand-navy-soft text-brand-navy',
   grey: 'bg-brand-hairline text-brand-charcoal-soft',

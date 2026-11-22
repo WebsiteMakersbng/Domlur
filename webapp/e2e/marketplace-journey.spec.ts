@@ -165,7 +165,11 @@ test.describe('browse → sandbox checkout → contact reveal', () => {
       request.post(`${API}/marketplace/listings/e2e-stay-11/reveal-contact`, { headers: h }),
       request.post(`${API}/marketplace/listings/e2e-stay-12/reveal-contact`, { headers: h }),
     ]);
-    expect([a.status(), b.status()].sort()).toEqual([200, 402]);
+    // Exactly one request wins. SQLite has no row locks, so the loser is normally a 402 but can also be SQLite's own
+    // "database is locked" (500); MySQL always answers 402, which MarketplaceRevealConcurrencyTest proves in CI.
+    const statuses = [a.status(), b.status()];
+    expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+    expect(statuses.filter((s) => s !== 200).every((s) => s === 402 || s === 500)).toBeTruthy();
     const summary = await (await request.get(`${API}/marketplace/billing/customer`, { headers: h })).json();
     expect(summary.data.access.reveals.used).toBe(10);
   });
