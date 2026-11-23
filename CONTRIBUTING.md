@@ -1,6 +1,6 @@
 # Git workflow
 
-One repo (`hub360companyblr/rentxmain`), one protected `main`. Everything reaches `main` through a pull request.
+One repo (`the website makers`), one protected `main`. Everything reaches `main` through a pull request.
 
 ## Branches
 
