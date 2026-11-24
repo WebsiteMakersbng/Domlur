@@ -183,11 +183,14 @@ class MarketplaceDemoSeeder extends Seeder
         // Banners: one APPROVED and live (shows on the homepage), one PENDING for the review queue.
         $this->banner($vendors['active'], 'Demo Active Homes — move in this month', 'approved', $now->copy()->subDay(), $now->copy()->addDays(20), [24, 78, 140]);
         $this->banner($vendors['renewed'], 'Demo Renewed Repairs — AC service offer', 'pending', $now->copy()->addDays(21), $now->copy()->addDays(40), [120, 60, 20]);
+        // One live sponsor for the property results page, so /browse has a real ad row and not an empty slot.
+        $this->banner($vendors['renewed'], 'Demo Renewed Repairs — book a service today', 'approved', $now->copy()->subDay(), $now->copy()->addDays(20), [17, 88, 110], CatalogBanner::PLACEMENT_BROWSE_TOP);
     }
 
     /** Draws a simple 970x90 strip with GD so the demo needs no binary asset in the repo. */
-    private function banner(Vendor $vendor, string $title, string $status, $starts, $ends, array $rgb): void
+    private function banner(Vendor $vendor, string $title, string $status, $starts, $ends, array $rgb, string $placement = CatalogBanner::PLACEMENT_HOME_TOP): void
     {
+        // Title is unique per placement, otherwise the browse row would be skipped once the home row exists.
         if (CatalogBanner::where('vendor_id', $vendor->id)->where('title', $title)->exists() || ! function_exists('imagecreatetruecolor')) {
             return;
         }
@@ -202,7 +205,7 @@ class MarketplaceDemoSeeder extends Seeder
 
         CatalogBanner::create([
             'vendor_id' => $vendor->id, 'title' => $title, 'alt_text' => $title, 'image_path' => $path, 'image_mime' => 'image/png',
-            'target_url' => 'https://example.com/demo-offer', 'placement' => 'home_top', 'starts_at' => $starts, 'ends_at' => $ends,
+            'target_url' => 'https://example.com/demo-offer', 'placement' => $placement, 'starts_at' => $starts, 'ends_at' => $ends,
             'status' => $status, 'submitted_at' => now()->subHours(4),
         ]);
     }

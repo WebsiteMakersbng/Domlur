@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { listingsApi, EMPTY_FILTERS, activeFilterCount, type ListingFilters } from '@/api/listings';
 import { referenceApi } from '@/api/reference';
 import { ListingCard } from '@/components/ListingCard';
+import { FilterRail } from '@/components/browse/FilterRail';
+import { BrowseAdStrip } from '@/components/browse/BrowseAdStrip';
 import type { Locality } from '@/types/models';
 import {
   MapPin, Search, FilterX, List, Map as MapIcon,
@@ -395,9 +397,10 @@ export function Browse() {
               <ChevronDown size={13} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500" />
             </div>
 
+            {/* The rail carries these on desktop; this stays as the small-screen equivalent. */}
             <button 
               onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors shadow-sm"
+              className="flex h-11 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors shadow-sm lg:hidden"
             >
               <SlidersHorizontal size={14} className="text-gray-600" />
               More Filters{activeCount > 0 ? ` (${activeCount})` : ''}
@@ -566,12 +569,25 @@ export function Browse() {
       </div>
 
       {/* ═══ CONTENT ══════════════════════════════════════════════════ */}
-      <div className="flex flex-col md:flex-row items-start gap-6 relative">
+      <div className="flex flex-col lg:flex-row items-start gap-6 relative">
+
+        {/* Category filter rail: sticky left column, the reference layout. Hidden once the map is open on small screens. */}
+        <div className={`w-full lg:w-[264px] ${showMap ? 'hidden lg:block' : 'block'}`}>
+          <FilterRail
+            filters={filters}
+            setFilters={setFilters}
+            localities={localities}
+            onPageReset={() => setPage(1)}
+            toggle={(key, value) => toggle(key as 'types' | 'bhks' | 'localityIds' | 'amenities' | 'furnishing', value as never)}
+          />
+        </div>
 
         {/* Listings */}
-        <div className={`flex-col w-full ${showMap ? 'hidden md:flex md:w-[50%]' : 'flex'}`}>
+        <div className={`flex-col w-full min-w-0 ${showMap ? 'hidden md:flex md:w-[50%]' : 'flex'}`}>
+          <BrowseAdStrip />
+
           <div className="mb-4 flex items-center justify-between">
-            <p className="text-sm font-semibold text-gray-500">
+            <p className="text-sm font-semibold text-gray-500" aria-live="polite">
               {isLoading ? 'Loading…' : page1 ? `${page1.meta.total ?? page1.data.length} results` : ''}
             </p>
             {viewMode === 'nearby' && userPos && (
@@ -581,7 +597,7 @@ export function Browse() {
             )}
           </div>
 
-          <div className={`grid gap-5 ${showMap ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'}`}>
+          <div className={`grid gap-5 ${showMap ? 'grid-cols-1 xl:grid-cols-2' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'}`}>
             {page1?.data.map((listing) => (
               <ListingCard key={listing.id} listing={listing} />
             ))}

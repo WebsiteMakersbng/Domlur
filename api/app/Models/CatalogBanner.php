@@ -9,6 +9,8 @@ class CatalogBanner extends Model
 {
     public const PLACEMENT_HOME_TOP = 'home_top';
 
+    public const PLACEMENT_BROWSE_TOP = 'browse_top';
+
     protected $fillable = [
         'vendor_id', 'title', 'alt_text', 'image_path', 'image_mime', 'target_url', 'placement',
         'starts_at', 'ends_at', 'status', 'review_reason', 'submitted_at', 'reviewed_by', 'reviewed_at',

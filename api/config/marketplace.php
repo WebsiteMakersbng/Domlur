@@ -34,7 +34,9 @@ return [
     'banners' => [
         // Seconds a banner approval waits for another approval of the same placement before answering 503.
         'approval_lock_wait' => 10,
-        'placements' => ['home_top'],
+        // home_top: the strip under the home hero. browse_top: the ad row above the property results, mirroring the
+        // marketplace directory layout. Both are wide strips, so they share the ratio bounds below.
+        'placements' => ['home_top', 'browse_top'],
         'max_kb' => 1024,
         'min_width' => 600,
         'max_width' => 2000,
