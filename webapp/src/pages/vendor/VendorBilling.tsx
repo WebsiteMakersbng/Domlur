@@ -4,6 +4,7 @@ import { billingApi } from '@/api/billing';
 import { useVendor } from './vendorContext';
 import { BTN_GHOST, BTN_ORANGE, Card, Notice, StatusBadge } from '@/components/marketplace/ui';
 import { CheckoutPanel } from '@/components/marketplace/CheckoutPanel';
+import { PlanChangeCard } from '@/components/marketplace/PlanChangeCard';
 import { errText, fmtDate } from '@/lib/marketplaceFormat';
 import { ErrorState, SkeletonGrid } from '@/components/directory/states';
 import type { BillingOrder } from '@/types/marketplace';
@@ -40,11 +41,13 @@ export function VendorBilling() {
     void qc.invalidateQueries({ queryKey: ['vendor', vendor.id] });
   }, [qc, vendor.id]);
   const startInFlight = useRef(false); // guards a fast double-click that lands before the button re-renders disabled
-  const start = useMutation({ mutationFn: () => billingApi.startVendorOrder(vendor.id), onSuccess: (o) => setOrder(o) });
+  const [planCode, setPlanCode] = useState<string | null>(null);
+  const start = useMutation({ mutationFn: () => billingApi.startVendorOrder(vendor.id, planCode ?? undefined), onSuccess: (o) => setOrder(o) });
 
   if (isLoading) return <SkeletonGrid count={2} />;
   if (error || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
-  const { plan, access, renewal, orders } = data;
+  const { plan: defaultPlan, plans, access, renewal, orders } = data;
+  const plan = plans.find((p) => p.code === planCode) ?? defaultPlan;
   const isOwner = vendor.role === 'owner';
   const verified = vendor.status === 'verified';
   const suspended = vendor.status === 'suspended';
@@ -73,7 +76,25 @@ export function VendorBilling() {
         {access.has_renewed && <p className="mt-3 text-xs text-brand-muted">This business has renewed before.</p>}
       </Card>
 
+      <PlanChangeCard vendorId={vendor.id} isOwner={vendor.role === 'owner'} />
+
       <Card title="Renew or start a plan">
+        {plans.length > 1 && (
+          <fieldset className="mb-3">
+            <legend className="text-xs font-bold text-brand-charcoal">Choose a plan</legend>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {plans.map((p) => (
+                <label key={p.code} className={`cursor-pointer rounded-lg border px-3 py-2 text-sm ${plan.code === p.code ? 'border-brand-navy bg-brand-navy-soft' : 'border-brand-hairline'}`}>
+                  <input type="radio" name="vendor-plan" className="mr-2" checked={plan.code === p.code} onChange={() => setPlanCode(p.code)} />
+                  <span className="font-semibold">{p.name}</span> · {p.price} · {p.allowances.active_listings} services, {p.allowances.active_banners} banner{p.allowances.active_banners === 1 ? '' : 's'}
+                </label>
+              ))}
+            </div>
+            {access.state === 'active' && ((plan.allowances.active_listings ?? 0) < access.limits.listings || (plan.allowances.active_banners ?? 0) < access.limits.banners) && (
+              <p className="mt-2 text-xs text-brand-muted">A smaller plan starts after your current one ends. You will be able to choose what stays live before then.</p>
+            )}
+          </fieldset>
+        )}
         <p className="text-sm text-brand-charcoal">{plan.name}: <strong>{plan.price}</strong> for {plan.duration_days} days · {plan.allowances.active_listings} live services and {plan.allowances.active_banners} banner.</p>
         {access.state === 'active' && renewal.extends_existing_expiry && (
           <p className="mt-1 text-xs text-brand-muted">Renewing now adds {plan.duration_days} days after your current expiry: the new period would end {fmtDate(renewal.new_expires_at)}.</p>

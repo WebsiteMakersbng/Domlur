@@ -23,7 +23,7 @@ const TONES: Record<string, string> = {
 
 const STATUS_TONE: Record<string, string> = {
   verified: 'green', published: 'green', approved: 'green', active: 'green',
-  submitted: 'amber', pending: 'amber', scheduled: 'amber', expired: 'amber',
+  submitted: 'amber', pending: 'amber', scheduled: 'amber', expired: 'amber', paused: 'amber',
   rejected: 'red', suspended: 'red', stopped: 'red',
   draft: 'grey', unpaid: 'grey', archived: 'grey',
 };

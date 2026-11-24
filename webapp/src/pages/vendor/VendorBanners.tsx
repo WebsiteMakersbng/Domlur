@@ -78,9 +78,9 @@ export function VendorBanners() {
   const [editing, setEditing] = useState<VendorBanner | null>(null);
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
-  const act = useMutation<unknown, unknown, { kind: 'submit' | 'withdraw' | 'delete' | 'withdraw-change'; id: number }>({
+  const act = useMutation<unknown, unknown, { kind: 'submit' | 'withdraw' | 'delete' | 'withdraw-change' | 'resume'; id: number }>({
     mutationFn: ({ kind, id }) =>
-      kind === 'submit' ? vendorApi.submitBanner(vendor.id, id) : kind === 'withdraw' ? vendorApi.withdrawBanner(vendor.id, id)
+      kind === 'resume' ? vendorApi.resumeBanner(vendor.id, id) : kind === 'submit' ? vendorApi.submitBanner(vendor.id, id) : kind === 'withdraw' ? vendorApi.withdrawBanner(vendor.id, id)
         : kind === 'withdraw-change' ? vendorApi.withdrawBannerRevision(vendor.id, id) : vendorApi.deleteBanner(vendor.id, id),
     onSuccess: async () => { setMsg(null); await qc.invalidateQueries({ queryKey: ['vendor'] }); },
     onError: (e) => setMsg({ tone: 'red', text: errText(e) }),
@@ -112,6 +112,7 @@ export function VendorBanners() {
                 <div className="min-w-0"><p className="font-bold text-brand-ink">{b.title}</p><p className="text-xs text-brand-muted">{fmtDate(b.starts_at)} → {fmtDate(b.ends_at)}</p></div>
                 <StatusBadge status={b.status} />
               </div>
+              {b.status === 'paused' && <p className="mt-2 text-sm text-brand-charcoal"><span className="font-bold">Paused by a plan change.</span> It is not showing, but you can still edit it. {b.paused?.edited ? 'You changed it while paused, so it goes back for review when you resume.' : 'Resume it when a slot is free and its dates have not passed.'}</p>}
               {b.review_reason && (b.status === 'rejected' || b.status === 'stopped') && <p className="mt-2 text-sm text-brand-danger"><span className="font-bold">Reviewer:</span> {b.review_reason}</p>}
               <FlagList flags={b.flags} />
               {b.revision?.status === 'pending' && (
@@ -126,13 +127,14 @@ export function VendorBanners() {
                 <div className="mt-3"><Notice tone="red" title="Your last change was not approved"><span data-testid="revision-reason">{b.revision.review_reason}</span> Your live banner is unchanged. Edit it to correct and send it again.</Notice></div>
               )}
               <div className="mt-3 flex flex-wrap gap-2">
-                {(b.status === 'draft' || b.status === 'rejected' || b.status === 'approved') && (
+                {(b.status === 'draft' || b.status === 'rejected' || b.status === 'approved' || b.status === 'paused') && (
                   <button onClick={() => { setMsg(null); setEditing(b); }} disabled={suspended || act.isPending} className={BTN_GHOST}>{b.revision?.status === 'rejected' ? 'Correct and resubmit' : 'Edit'}</button>
                 )}
+                {b.status === 'paused' && <button onClick={() => act.mutate({ kind: 'resume', id: b.id })} disabled={suspended || act.isPending} className={BTN_PRIMARY}>{b.paused?.edited ? 'Resume (needs review)' : 'Resume'}</button>}
                 {b.revision?.status === 'pending' && <button onClick={() => act.mutate({ kind: 'withdraw-change', id: b.id })} disabled={suspended || act.isPending} className={BTN_GHOST}>Withdraw change</button>}
                 {b.status === 'draft' && <button onClick={() => act.mutate({ kind: 'submit', id: b.id })} disabled={suspended || act.isPending} className={BTN_PRIMARY}>Submit for review</button>}
                 {(b.status === 'draft' || b.status === 'rejected') && <button onClick={() => act.mutate({ kind: 'delete', id: b.id })} disabled={act.isPending} className={BTN_DANGER}>Delete</button>}
-                {(b.status === 'pending' || b.status === 'approved') && <button onClick={() => act.mutate({ kind: 'withdraw', id: b.id })} disabled={act.isPending} className={BTN_GHOST}>{b.status === 'pending' ? 'Withdraw' : 'End campaign'}</button>}
+                {(b.status === 'pending' || b.status === 'approved' || b.status === 'paused') && <button onClick={() => act.mutate({ kind: 'withdraw', id: b.id })} disabled={act.isPending} className={BTN_GHOST}>{b.status === 'pending' ? 'Withdraw' : 'End campaign'}</button>}
               </div>
             </li>
           ))}

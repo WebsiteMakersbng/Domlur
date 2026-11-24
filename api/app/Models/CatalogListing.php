@@ -11,6 +11,7 @@ class CatalogListing extends Model
         'vendor_id', 'category_id', 'city_id', 'locality_id', 'title', 'slug', 'summary', 'description',
         'attributes', 'status', 'published_at', 'expires_at', 'refreshed_at',
         'submitted_at', 'reviewed_by', 'reviewed_at', 'review_reason',
+        'paused_at', 'pause_reason', 'edited_while_paused',
     ];
 
     protected function casts(): array
@@ -22,6 +23,8 @@ class CatalogListing extends Model
             'refreshed_at' => 'datetime',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'paused_at' => 'datetime',
+            'edited_while_paused' => 'boolean',
         ];
     }
 

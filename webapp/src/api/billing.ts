@@ -14,6 +14,6 @@ export const billingApi = {
     api.post<{ result: { outcome: string }; order: BillingOrder }>(`/marketplace/billing/orders/${encodeURIComponent(id)}/sandbox-payment`, { outcome }),
 
   vendor: (vendorId: number) => api.get<VendorBillingSummary>(`/vendor/businesses/${vendorId}/billing`),
-  startVendorOrder: (vendorId: number) => api.post<BillingOrder>(`/vendor/businesses/${vendorId}/billing/orders`, {}),
+  startVendorOrder: (vendorId: number, plan?: string) => api.post<BillingOrder>(`/vendor/businesses/${vendorId}/billing/orders`, plan ? { plan } : {}),
   vendorOrder: (vendorId: number, id: string) => api.get<BillingOrder>(`/vendor/businesses/${vendorId}/billing/orders/${encodeURIComponent(id)}`),
 };

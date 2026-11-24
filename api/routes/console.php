@@ -19,3 +19,7 @@ Schedule::command('maintenance:escalate-stale')->hourly();
 // Marketplace plan expiry reminders (7/3/1 days). Hourly so each threshold goes out soon after it is crossed;
 // the reminder ledger makes repeat runs harmless, and the command does nothing while MARKETPLACE_ENABLED is off.
 Schedule::command('marketplace:billing:remind-expiring')->hourly();
+
+// Vendor plan downgrades (slice 9): when a lower-limit window starts, pause the items above the new limits. Every vendor portal
+// request and every quota-checked action also applies a due window first, so this only closes the gap for the public site.
+Schedule::command('marketplace:plans:apply-transitions')->everyMinute()->withoutOverlapping();

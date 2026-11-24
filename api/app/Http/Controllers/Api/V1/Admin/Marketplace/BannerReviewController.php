@@ -181,7 +181,7 @@ class BannerReviewController extends Controller
                 if ($conflicts->isNotEmpty()) {
                     throw new QuotaException('banner_slot_conflict', 'Another approved banner already holds this placement for part of that schedule. Stop it or ask the vendor to change the dates.', 409, ['conflicts' => $conflicts->pluck('id')]);
                 }
-                $fresh->update(['status' => 'approved', 'review_reason' => null, 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
+                $fresh->update(['status' => 'approved', 'review_reason' => null, 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'approved_at' => now()]);
             });
         } catch (QuotaException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status, $e->extra ?: null);

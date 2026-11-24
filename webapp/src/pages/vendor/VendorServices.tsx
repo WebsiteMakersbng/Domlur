@@ -117,8 +117,8 @@ export function VendorServices() {
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
   const act = useMutation({
-    mutationFn: ({ kind, id }: { kind: 'submit' | 'archive' | 'restore'; id: number }) =>
-      kind === 'submit' ? vendorApi.submitListing(vendor.id, id) : kind === 'archive' ? vendorApi.archiveListing(vendor.id, id) : vendorApi.restoreListing(vendor.id, id),
+    mutationFn: ({ kind, id }: { kind: 'submit' | 'archive' | 'restore' | 'resume'; id: number }) =>
+      kind === 'resume' ? vendorApi.resumeListing(vendor.id, id) : kind === 'submit' ? vendorApi.submitListing(vendor.id, id) : kind === 'archive' ? vendorApi.archiveListing(vendor.id, id) : vendorApi.restoreListing(vendor.id, id),
     onSuccess: async () => { setMsg(null); await qc.invalidateQueries({ queryKey: ['vendor'] }); },
     onError: (e) => setMsg({ tone: 'red', text: errText(e) }),
   });
@@ -160,10 +160,12 @@ export function VendorServices() {
                 </div>
               </div>
               {l.summary && <p className="mt-2 text-sm text-brand-charcoal-soft">{l.summary}</p>}
+              {l.status === 'paused' && <p className="mt-2 text-sm text-brand-charcoal"><span className="font-bold">Paused by a plan change.</span> It is hidden from the public but you can still edit it. {l.paused?.edited ? 'You changed it while paused, so it goes back for review when you resume.' : 'Resume it when a slot is free.'}</p>}
               {l.review_reason && (l.status === 'rejected' || l.status === 'archived') && <p className="mt-2 text-sm text-brand-danger"><span className="font-bold">Reviewer:</span> {l.review_reason}</p>}
               <FlagList flags={l.flags} />
               <div className="mt-3 flex flex-wrap gap-2">
-                {(l.status === 'draft' || l.status === 'rejected' || l.status === 'published') && <button onClick={() => { setMsg(null); setEditing(l); }} disabled={suspended} className={BTN_GHOST}>Edit</button>}
+                {(l.status === 'draft' || l.status === 'rejected' || l.status === 'published' || l.status === 'paused') && <button onClick={() => { setMsg(null); setEditing(l); }} disabled={suspended} className={BTN_GHOST}>Edit</button>}
+                {l.status === 'paused' && <button onClick={() => act.mutate({ kind: 'resume', id: l.id })} disabled={suspended || act.isPending} className={BTN_PRIMARY}>{l.paused?.edited ? 'Resume (needs review)' : 'Resume'}</button>}
                 {l.status === 'draft' && <button onClick={() => act.mutate({ kind: 'submit', id: l.id })} disabled={suspended || act.isPending} className={BTN_PRIMARY}>Submit for review</button>}
                 {l.status === 'pending' && <span className="text-xs text-brand-muted">Waiting for review — editing is locked.</span>}
                 {l.status !== 'archived' && <button onClick={() => act.mutate({ kind: 'archive', id: l.id })} disabled={suspended || act.isPending} className={BTN_GHOST}>Archive</button>}

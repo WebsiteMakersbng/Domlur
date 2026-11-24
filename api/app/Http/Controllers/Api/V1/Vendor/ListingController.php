@@ -143,6 +143,14 @@ class ListingController extends Controller
                 message: 'Your change is waiting for review. The live listing is unchanged until it is approved.');
         }
 
+        // A paused listing (plan change) is not live, so it is edited in place; the edit means it needs approval again before it can resume.
+        if ($listing->status === 'paused') {
+            $listing->update($data + ['edited_while_paused' => true]);
+            $this->audit->log('marketplace.listing_updated', $request->user(), $listing, ['vendor_id' => $vendor->id, 'while_paused' => true]);
+
+            return ApiResponse::ok(VendorPresenter::listing($listing->fresh(['category', 'revisions']), withFlags: true));
+        }
+
         // draft or rejected: edit in place; a rejected listing goes back to draft for resubmission.
         $listing->update($data + ($listing->status === 'rejected' ? ['status' => 'draft', 'review_reason' => null] : []));
         $this->audit->log('marketplace.listing_updated', $request->user(), $listing, ['vendor_id' => $vendor->id]);
@@ -170,6 +178,46 @@ class ListingController extends Controller
         $this->audit->log('marketplace.listing_submitted', $request->user(), $listing, ['vendor_id' => $vendor->id]);
 
         return ApiResponse::ok(VendorPresenter::listing($listing->fresh('category')), message: 'Submitted for review.');
+    }
+
+    /**
+     * Bring a paused listing back. Needs a free slot, a verified business with an active plan and an active category. A listing that
+     * was NOT edited while paused is exactly what staff approved, so it goes straight back live; one that was edited goes back to
+     * review (and counts like any submission), because the approved content is no longer what would be shown.
+     */
+    public function resume(Request $request, Vendor $vendor, CatalogListing $listing)
+    {
+        if ($r = $this->suspendedResponse($vendor)) {
+            return $r;
+        }
+        if ($listing->status !== 'paused') {
+            return ApiResponse::error('invalid_state', "Only a paused listing can be resumed (this one is {$listing->status}).", 409);
+        }
+        $listing->loadMissing('category');
+        if (! $listing->category || $listing->category->archived_at) {
+            return ApiResponse::error('category_unavailable', 'This category is no longer available, so the listing cannot be resumed.', 422);
+        }
+        $needsReview = (bool) $listing->edited_while_paused;
+
+        try {
+            $this->quota->withSlot($vendor, 'listings', function () use ($listing, $needsReview) {
+                $fresh = CatalogListing::whereKey($listing->id)->lockForUpdate()->first();
+                if (! $fresh || $fresh->status !== 'paused') {
+                    throw new QuotaException('invalid_state', 'That listing is no longer paused.', 409);
+                }
+                $clear = ['paused_at' => null, 'pause_reason' => null, 'edited_while_paused' => false];
+                $needsReview
+                    ? $fresh->update($clear + ['status' => 'pending', 'submitted_at' => now(), 'review_reason' => null])
+                    : $fresh->update($clear + ['status' => 'published', 'refreshed_at' => now()]);
+            }, countPending: $needsReview);
+        } catch (QuotaException $e) {
+            return $this->quotaError($e);
+        }
+
+        $this->audit->log($needsReview ? 'marketplace.listing_resubmitted' : 'marketplace.listing_resumed', $request->user(), $listing, ['vendor_id' => $vendor->id]);
+
+        return ApiResponse::ok(VendorPresenter::listing($listing->fresh('category')),
+            message: $needsReview ? 'You edited this listing while it was paused, so it was sent for review.' : 'Listing is live again.');
     }
 
     public function archive(Request $request, Vendor $vendor, CatalogListing $listing)

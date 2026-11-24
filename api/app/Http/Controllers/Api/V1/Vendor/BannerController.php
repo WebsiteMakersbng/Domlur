@@ -15,7 +15,9 @@ use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
@@ -81,7 +83,7 @@ class BannerController extends Controller
         if ($banner->status === 'approved') {
             return $this->stageRevision($request, $vendor, $banner);
         }
-        if (! in_array($banner->status, ['draft', 'rejected'], true)) {
+        if (! in_array($banner->status, ['draft', 'rejected', 'paused'], true)) {
             return ApiResponse::error('locked', "A {$banner->status} banner cannot be edited.", 409);
         }
 
@@ -103,6 +105,10 @@ class BannerController extends Controller
         }
         if ($banner->status === 'rejected') {
             $update += ['status' => 'draft', 'review_reason' => null];
+        }
+        // A paused banner (plan change) is edited in place and stays paused, but it now needs approval again before it can run.
+        if ($banner->status === 'paused') {
+            $update += ['edited_while_paused' => true];
         }
 
         $banner->update($update);
@@ -136,13 +142,72 @@ class BannerController extends Controller
         return ApiResponse::ok(VendorPresenter::banner($banner->fresh(), $this->previewRoute($vendor, $banner)), message: 'Submitted for review.');
     }
 
+    /**
+     * Bring a paused banner back. Needs a free slot, a verified business with an active plan, a schedule that has not ended and no
+     * clash with another approved banner in the placement. Unedited = exactly what staff approved, so it runs again at once;
+     * edited while paused = sent back for review.
+     */
+    public function resume(Request $request, Vendor $vendor, CatalogBanner $banner)
+    {
+        if ($r = $this->suspendedResponse($vendor)) {
+            return $r;
+        }
+        if ($banner->status !== 'paused') {
+            return ApiResponse::error('invalid_state', "Only a paused banner can be resumed (this one is {$banner->status}).", 409);
+        }
+        if ($banner->ends_at->isPast()) {
+            return ApiResponse::error('schedule_ended', 'This banner\'s schedule has already ended; edit the dates first.', 422);
+        }
+        $needsReview = (bool) $banner->edited_while_paused;
+
+        // The one-banner-per-placement rule spans businesses: take the same placement-wide lock staff approval uses.
+        $lock = null;
+        if (! $needsReview) {
+            try {
+                $lock = Cache::lock('marketplace:banner-placement:'.$banner->placement, 15);
+                $lock->block((int) config('marketplace.banners.approval_lock_wait', 10));
+            } catch (LockTimeoutException) {
+                return ApiResponse::error('busy', 'Another banner change is in progress. Please try again in a moment.', 503);
+            }
+        }
+
+        try {
+            $this->quota->withSlot($vendor, 'banners', function () use ($banner, $needsReview) {
+                $fresh = CatalogBanner::whereKey($banner->id)->lockForUpdate()->first();
+                if (! $fresh || $fresh->status !== 'paused') {
+                    throw new QuotaException('invalid_state', 'That banner is no longer paused.', 409);
+                }
+                $clear = ['paused_at' => null, 'pause_reason' => null, 'edited_while_paused' => false];
+                if ($needsReview) {
+                    $fresh->update($clear + ['status' => 'pending', 'submitted_at' => now(), 'review_reason' => null]);
+
+                    return;
+                }
+                if (CatalogBanner::placementConflicts($fresh->placement, $fresh->starts_at, $fresh->ends_at, $fresh->id)->isNotEmpty()) {
+                    // Another business's banner: its id is not revealed.
+                    throw new QuotaException('banner_slot_conflict', 'Another approved banner now holds this placement for part of that schedule. Edit the dates, then resume.', 409);
+                }
+                $fresh->update($clear + ['status' => 'approved']);
+            }, countPending: $needsReview);
+        } catch (QuotaException $e) {
+            return $this->quotaError($e);
+        } finally {
+            $lock?->release();
+        }
+
+        $this->audit->log($needsReview ? 'marketplace.banner_resubmitted' : 'marketplace.banner_resumed', $request->user(), $banner, ['vendor_id' => $vendor->id]);
+
+        return ApiResponse::ok(VendorPresenter::banner($banner->fresh('latestRevision'), $this->previewRoute($vendor, $banner), withFlags: true),
+            message: $needsReview ? 'You edited this banner while it was paused, so it was sent for review.' : 'Banner is running again.');
+    }
+
     /** The vendor ends their own pending or running campaign (frees the slot). */
     public function withdraw(Request $request, Vendor $vendor, CatalogBanner $banner)
     {
         if ($r = $this->suspendedResponse($vendor)) {
             return $r;
         }
-        if (! in_array($banner->status, ['pending', 'approved'], true)) {
+        if (! in_array($banner->status, ['pending', 'approved', 'paused'], true)) {
             return ApiResponse::error('invalid_state', "A {$banner->status} banner cannot be withdrawn.", 409);
         }
         $banner->update(['status' => 'stopped', 'review_reason' => 'Ended by the vendor.']);

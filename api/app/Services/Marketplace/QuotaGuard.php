@@ -13,13 +13,14 @@ use Illuminate\Support\Facades\DB;
  */
 class QuotaGuard
 {
-    public function __construct(private EntitlementService $entitlements)
+    public function __construct(private EntitlementService $entitlements, private PlanTransitionService $transitions)
     {
     }
 
     /** The same standing checks as withSlot() without taking a slot: for editing something that already holds one. */
     public function requireActive(Vendor $vendor): void
     {
+        $this->transitions->applyDueFor($vendor);
         $fresh = Vendor::whereKey($vendor->id)->firstOrFail();
         if (! $fresh->isVerified()) {
             throw new QuotaException('vendor_not_verified', 'This business must be verified first.', 403);
@@ -37,6 +38,7 @@ class QuotaGuard
      */
     public function withSlot(Vendor $vendor, string $kind, Closure $callback, bool $countPending = false)
     {
+        $this->transitions->applyDueFor($vendor); // a started lower-limit window must be in force before capacity is judged
         return DB::transaction(function () use ($vendor, $kind, $callback, $countPending) {
             $locked = Vendor::whereKey($vendor->id)->lockForUpdate()->firstOrFail();
 

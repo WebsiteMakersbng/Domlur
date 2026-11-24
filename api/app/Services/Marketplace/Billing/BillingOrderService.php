@@ -19,9 +19,11 @@ class BillingOrderService
     {
     }
 
-    public function plan(string $audience): MarketplacePlan
+    /** @param  string|null  $code  a specific active plan of this audience; null = the audience's default (its oldest active plan) */
+    public function plan(string $audience, ?string $code = null): MarketplacePlan
     {
-        $plan = MarketplacePlan::where('audience', $audience)->where('is_active', true)->orderByDesc('id')->first();
+        $q = MarketplacePlan::where('audience', $audience)->where('is_active', true);
+        $plan = $code !== null ? $q->where('code', $code)->first() : $q->orderBy('id')->first();
         if (! $plan) {
             throw new BillingException('plan_unavailable', 'No plan is available right now.', 503);
         }
@@ -30,12 +32,12 @@ class BillingOrderService
     }
 
     /** @return array{0: MarketplaceOrder, 1: bool} the order and whether it was newly created */
-    public function create(User $payer, string $audience, ?Vendor $vendor = null, ?string $idempotencyKey = null): array
+    public function create(User $payer, string $audience, ?Vendor $vendor = null, ?string $idempotencyKey = null, ?string $planCode = null): array
     {
         if (config('marketplace.billing.live_checkout')) {
             throw new BillingException('live_checkout_unavailable', 'Live checkout is not available. Only sandbox billing exists.', 503);
         }
-        $plan = $this->plan($audience);
+        $plan = $this->plan($audience, $planCode);
 
         try {
             [$order, $created] = DB::transaction(function () use ($payer, $plan, $audience, $vendor, $idempotencyKey) {

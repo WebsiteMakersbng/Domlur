@@ -8,12 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 class VendorEntitlement extends Model
 {
     protected $fillable = [
-        'vendor_id', 'starts_at', 'ends_at', 'status', 'source', 'listing_limit', 'banner_limit', 'reason', 'granted_by', 'order_id',
+        'vendor_id', 'starts_at', 'ends_at', 'status', 'source', 'listing_limit', 'banner_limit', 'reason', 'granted_by', 'order_id', 'transition_applied_at',
     ];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'listing_limit' => 'integer', 'banner_limit' => 'integer'];
+        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'listing_limit' => 'integer', 'banner_limit' => 'integer', 'transition_applied_at' => 'datetime'];
     }
 
     /** UTC window check: starts_at <= now < ends_at and not revoked. */

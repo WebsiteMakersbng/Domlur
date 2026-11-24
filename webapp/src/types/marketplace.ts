@@ -61,8 +61,8 @@ export interface CatalogPage {
 
 export type VendorStatus = 'draft' | 'submitted' | 'verified' | 'rejected' | 'suspended';
 export type PlanState = 'unpaid' | 'active' | 'expired' | 'scheduled';
-export type ListingStatus = 'draft' | 'pending' | 'published' | 'rejected' | 'archived';
-export type BannerStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'stopped';
+export type ListingStatus = 'draft' | 'pending' | 'published' | 'paused' | 'rejected' | 'archived';
+export type BannerStatus = 'draft' | 'pending' | 'approved' | 'paused' | 'rejected' | 'stopped';
 
 export interface Vendor {
   id: number;
@@ -119,7 +119,15 @@ export interface VendorListing {
   submitted_at: string | null;
   published_at: string | null;
   has_pending_revision: boolean | null;
+  /** Set while a plan change has paused it. edited = changed while paused, so resuming sends it back for review. */
+  paused?: PausedInfo | null;
   flags?: string[];
+}
+
+export interface PausedInfo {
+  reason: string | null;
+  at: string | null;
+  edited: boolean;
 }
 
 export interface VendorBanner {
@@ -134,6 +142,7 @@ export interface VendorBanner {
   review_reason: string | null;
   submitted_at: string | null;
   image_url: string;
+  paused?: PausedInfo | null;
   flags?: string[];
   /** A staged edit of a live banner (pending) or one staff sent back (rejected, with review_reason). */
   revision?: BannerRevision;
@@ -273,6 +282,8 @@ export interface CustomerBilling {
 
 export interface VendorBillingSummary {
   plan: BillingPlan;
+  /** Every active vendor plan, so a smaller one can be chosen (a downgrade starts when the current plan ends). */
+  plans: BillingPlan[];
   access: Plan;
   renewal: RenewalPreview;
   orders: BillingOrder[];
@@ -312,4 +323,20 @@ export interface VendorPerformance {
   by_day: { date: string; views: number | null; contact_reveals: number }[];
   by_listing: { id: number; title: string; status: string; views: number; contact_reveals: number }[];
   notes: { views: string; contact_reveals: string };
+}
+
+// ---- Slice 9: plan downgrade -------------------------------------------------
+
+export interface TransitionItem { id: number; title: string; approved_at: string; will_keep: boolean }
+export interface TransitionKind { limit: number; live: number; will_pause: number; items: TransitionItem[]; selected: number[] }
+export interface PlanTransition {
+  starts_at: string;
+  ends_at: string;
+  from: { listings: number; banners: number };
+  to: { listings: number; banners: number };
+  needs_choice: boolean;
+  selection_saved: boolean;
+  listings: TransitionKind;
+  banners: TransitionKind;
+  fallback: string;
 }

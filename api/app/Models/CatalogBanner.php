@@ -12,13 +12,14 @@ class CatalogBanner extends Model
     protected $fillable = [
         'vendor_id', 'title', 'alt_text', 'image_path', 'image_mime', 'target_url', 'placement',
         'starts_at', 'ends_at', 'status', 'review_reason', 'submitted_at', 'reviewed_by', 'reviewed_at',
+        'paused_at', 'pause_reason', 'edited_while_paused', 'approved_at',
     ];
 
     protected $hidden = ['image_path'];
 
     protected function casts(): array
     {
-        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'submitted_at' => 'datetime', 'reviewed_at' => 'datetime'];
+        return ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'submitted_at' => 'datetime', 'reviewed_at' => 'datetime', 'paused_at' => 'datetime', 'approved_at' => 'datetime', 'edited_while_paused' => 'boolean'];
     }
 
     /** Publicly showable now: approved, inside its schedule, by a verified vendor with an active plan. */

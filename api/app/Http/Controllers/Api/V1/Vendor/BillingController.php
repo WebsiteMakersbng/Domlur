@@ -28,6 +28,7 @@ class BillingController extends Controller
 
         return ApiResponse::ok([
             'plan' => BillingPresenter::plan($plan),
+            'plans' => \App\Models\MarketplacePlan::where('audience', 'vendor')->where('is_active', true)->orderBy('id')->get()->map(fn ($p) => BillingPresenter::plan($p))->values(),
             'access' => $this->access->summary($vendor),
             'renewal' => BillingPresenter::renewalPreview($plan, $latestEnd),
             'orders' => $vendor->orders()->with('plan')->latest('id')->limit(10)->get()->map(fn ($o) => BillingPresenter::order($o))->values(),
@@ -48,7 +49,8 @@ class BillingController extends Controller
         $key = trim((string) $request->header('Idempotency-Key', ''));
 
         try {
-            [$order, $created] = $this->orders->create($request->user(), 'vendor', $vendor, $key === '' ? null : substr($key, 0, 80));
+            $code = $request->validate(['plan' => ['nullable', 'string', 'max:40']])['plan'] ?? null;
+            [$order, $created] = $this->orders->create($request->user(), 'vendor', $vendor, $key === '' ? null : substr($key, 0, 80), $code);
         } catch (BillingException $e) {
             return ApiResponse::error($e->errorCode, $e->getMessage(), $e->status);
         }

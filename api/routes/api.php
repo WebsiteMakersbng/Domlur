@@ -50,6 +50,7 @@ use App\Http\Controllers\Api\V1\Vendor\BannerController as VendorBannerControlle
 use App\Http\Controllers\Api\V1\Vendor\BusinessController as VendorBusinessController;
 use App\Http\Controllers\Api\V1\Vendor\ListingController as VendorListingController;
 use App\Http\Controllers\Api\V1\Vendor\PerformanceController as VendorPerformanceController;
+use App\Http\Controllers\Api\V1\Vendor\PlanTransitionController as VendorPlanTransitionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -117,6 +118,10 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/performance', [VendorPerformanceController::class, 'show']);
 
+            Route::get('/plan-transition', [VendorPlanTransitionController::class, 'show']);
+            Route::put('/plan-transition/selection', [VendorPlanTransitionController::class, 'save']);
+            Route::delete('/plan-transition/selection', [VendorPlanTransitionController::class, 'clear']);
+
             Route::get('/billing', [VendorBillingController::class, 'show']);
             Route::post('/billing/orders', [VendorBillingController::class, 'createOrder']);
             Route::get('/billing/orders/{order}', [VendorBillingController::class, 'showOrder']);
@@ -128,6 +133,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/listings/{listing}/submit', [VendorListingController::class, 'submit']);
             Route::post('/listings/{listing}/archive', [VendorListingController::class, 'archive']);
             Route::post('/listings/{listing}/restore', [VendorListingController::class, 'restore']);
+            Route::post('/listings/{listing}/resume', [VendorListingController::class, 'resume']);
 
             Route::get('/banners', [VendorBannerController::class, 'index']);
             Route::post('/banners', [VendorBannerController::class, 'store']);
@@ -136,6 +142,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('/banners/{banner}', [VendorBannerController::class, 'destroy']);
             Route::post('/banners/{banner}/submit', [VendorBannerController::class, 'submit']);
             Route::post('/banners/{banner}/withdraw', [VendorBannerController::class, 'withdraw']);
+            Route::post('/banners/{banner}/resume', [VendorBannerController::class, 'resume']);
             Route::post('/banners/{banner}/revision/withdraw', [VendorBannerController::class, 'withdrawRevision']);
             Route::get('/banners/{banner}/revision/image', [VendorBannerController::class, 'revisionImage']);
             Route::get('/banners/{banner}/image', [VendorBannerController::class, 'image']);

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Vendor;
+use App\Services\Marketplace\PlanTransitionService;
 use App\Support\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
@@ -24,6 +25,9 @@ class EnsureVendorMember
         if (! $vendor) {
             return ApiResponse::error('not_found', 'Not found.', 404);
         }
+
+        // A plan window that has started applies its (possibly lower) limits before anything is read or changed.
+        app(PlanTransitionService::class)->applyDueFor($vendor);
 
         $request->route()->setParameter('vendor', $vendor);
         $request->attributes->set('vendor_role', $vendor->pivot->role);

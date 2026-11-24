@@ -56,6 +56,7 @@ class VendorPresenter
             'submitted_at' => $l->submitted_at?->toIso8601String(),
             'published_at' => $l->published_at?->toIso8601String(),
             'has_pending_revision' => $l->relationLoaded('revisions') ? $l->revisions->where('status', 'pending')->isNotEmpty() : null,
+            'paused' => $l->status === 'paused' ? ['reason' => $l->pause_reason, 'at' => $l->paused_at?->toIso8601String(), 'edited' => (bool) $l->edited_while_paused] : null,
         ];
         if ($withFlags) {
             $out['flags'] = ContactLeakDetector::scan($l->title, $l->summary, $l->description);
@@ -78,6 +79,7 @@ class VendorPresenter
             'review_reason' => $b->review_reason,
             'submitted_at' => $b->submitted_at?->toIso8601String(),
             'image_url' => $imageRoute,
+            'paused' => $b->status === 'paused' ? ['reason' => $b->pause_reason, 'at' => $b->paused_at?->toIso8601String(), 'edited' => (bool) $b->edited_while_paused] : null,
         ];
         if ($withFlags) {
             $out['flags'] = ContactLeakDetector::scan($b->title, $b->alt_text);
