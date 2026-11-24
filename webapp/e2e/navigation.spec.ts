@@ -46,3 +46,62 @@ test.describe('vendor dashboard: Notifications', () => {
     await expect(page.getByRole('link', { name: 'Notifications' }).first()).toHaveAttribute('aria-current', 'page');
   });
 });
+
+test('direct /listings renders the property browse page, including after refresh', async ({ page }) => {
+  await page.goto('/listings');
+  await expect(page.getByRole('heading', { name: 'Find Your Next Place' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Find Your Next Place' })).toBeVisible();
+});
+
+for (const width of [1440, 390]) {
+  test(`All Listings links and browser history at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    if (width < 1024) await page.getByRole('button', { name: 'Toggle menu' }).click();
+    else await page.locator('header').getByRole('button', { name: 'Listings', exact: true }).focus();
+    await page.locator('header').getByRole('link', { name: 'All Listings', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Find Your Next Place' })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL('/');
+    await page.goForward();
+    await expect(page).toHaveURL('/browse');
+    await page.locator('footer').getByRole('link', { name: 'Listings', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Find Your Next Place' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  });
+}
+
+test('all eight launch categories open', async ({ page, request }) => {
+  const response = await request.get('http://127.0.0.1:8000/api/v1/marketplace/categories');
+  const categories = (await response.json()).data;
+  expect(categories).toHaveLength(8);
+  for (const category of categories) {
+    await page.goto(`/directory/${category.slug}`);
+    await expect(page.getByRole('heading', { name: category.name, exact: true }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  }
+});
+
+test('directory search and filters live in the URL and survive refresh', async ({ page }) => {
+  const results = page.getByRole('region', { name: 'Results' });
+  const stay = (title: string) => results.locator('li a').filter({ hasText: title });
+  await page.goto('/directory/pg-rentals');
+  await page.getByLabel('Search', { exact: true }).fill('E2E Stay 01');
+  await page.getByLabel('Search', { exact: true }).press('Enter');
+  await expect(stay('E2E Stay 01')).toBeVisible();
+  await expect(stay('E2E Stay 02')).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get('q')).toBe('E2E Stay 01');
+  await page.reload();
+  await expect(page.getByLabel('Search', { exact: true })).toHaveValue('E2E Stay 01');
+  await expect(stay('E2E Stay 01')).toBeVisible();
+  await page.getByLabel('Sharing', { exact: true }).selectOption('2-sharing');
+  expect(new URL(page.url()).searchParams.get('a.sharing')).toBe('2-sharing');
+  await expect(page.getByText('No listings match these filters')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Sharing', { exact: true })).toHaveValue('2-sharing');
+  await expect(page.getByText('No listings match these filters')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+  await expect(stay('E2E Stay 01')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+});

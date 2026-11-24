@@ -74,7 +74,7 @@ export function Field({ label, htmlFor, hint, children }: { label: string; htmlF
 export function FlagList({ flags }: { flags?: string[] }) {
   if (!flags || flags.length === 0) return null;
   return (
-    <p className="mt-1 text-xs font-semibold text-brand-danger">
+    <p className="mt-1 text-xs font-semibold text-red-700">
       ⚠ Text {flags.map((f) => FLAG_TEXT[f] ?? f).join(', ')} — contact details are shared only through the platform.
     </p>
   );

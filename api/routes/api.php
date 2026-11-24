@@ -85,7 +85,7 @@ Route::prefix('v1')->group(function () {
     // Directory marketplace (slice 1: catalog). Entirely behind MARKETPLACE_ENABLED —
     // when off, every route below answers 404 and the property product is untouched.
     // Public reads expose an explicit allowlist only and no contact data (see CatalogPresenter).
-    Route::middleware(['marketplace.enabled', 'marketplace.transitions', 'throttle:120,1'])->prefix('marketplace')->group(function () {
+    Route::middleware(['marketplace.enabled', 'marketplace.transitions', 'throttle:120,1,marketplace-public'])->prefix('marketplace')->group(function () {
         Route::get('/categories', [CatalogCategoryController::class, 'index']);
         Route::get('/categories/{slug}', [CatalogCategoryController::class, 'show']);
         Route::get('/listings', [CatalogListingController::class, 'index']);
@@ -97,18 +97,18 @@ Route::prefix('v1')->group(function () {
 
     // Protected contact reveal (slice 4). Signed in + active customer pass + eligible listing on EVERY request; no caching.
     Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions'])->prefix('marketplace/listings/{slug}')->group(function () {
-        Route::post('/reveal-contact', [ContactRevealController::class, 'reveal'])->middleware('throttle:30,1');
-        Route::get('/contact', [ContactRevealController::class, 'show'])->middleware('throttle:60,1');
+        Route::post('/reveal-contact', [ContactRevealController::class, 'reveal'])->middleware('throttle:30,1,marketplace-reveal');
+        Route::get('/contact', [ContactRevealController::class, 'show'])->middleware('throttle:60,1,marketplace-contact');
     });
 
     // Report this listing (slice 6). Signed in; throttled; one open report per person per listing.
-    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:10,1'])->post('/marketplace/listings/{slug}/report', [ListingReportController::class, 'store']);
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:10,1,marketplace-report'])->post('/marketplace/listings/{slug}/report', [ListingReportController::class, 'store']);
 
     // Vendor portal (slice 2). Every {vendor} route is resolved from the caller's own memberships
     // (EnsureVendorMember): someone else's business, listing or banner is a 404.
-    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:120,1'])->prefix('vendor')->group(function () {
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:120,1,marketplace-vendor'])->prefix('vendor')->group(function () {
         Route::get('/businesses', [VendorBusinessController::class, 'index']);
-        Route::post('/businesses', [VendorBusinessController::class, 'store'])->middleware('throttle:10,1');
+        Route::post('/businesses', [VendorBusinessController::class, 'store'])->middleware('throttle:10,1,marketplace-onboarding');
         Route::get('/categories/{slug}/fields', [VendorListingController::class, 'categoryFields']);
 
         Route::middleware('vendor.member')->scopeBindings()->prefix('businesses/{vendor}')->group(function () {
@@ -150,18 +150,18 @@ Route::prefix('v1')->group(function () {
     });
 
     // Marketplace billing (slice 3, sandbox). Separate from rent payments: own tables, routes and secret.
-    Route::middleware(['marketplace.enabled', 'throttle:120,1'])->get('/marketplace/billing/plans', [MarketplaceBillingController::class, 'plans']);
-    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:60,1'])->prefix('marketplace/billing')->group(function () {
+    Route::middleware(['marketplace.enabled', 'throttle:120,1,marketplace-plans'])->get('/marketplace/billing/plans', [MarketplaceBillingController::class, 'plans']);
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:60,1,marketplace-billing'])->prefix('marketplace/billing')->group(function () {
         Route::get('/customer', [MarketplaceBillingController::class, 'customer']);
         Route::post('/customer/orders', [MarketplaceBillingController::class, 'createOrder']);
         Route::get('/orders/{order}', [MarketplaceBillingController::class, 'showOrder']);
         Route::post('/orders/{order}/sandbox-payment', [MarketplaceBillingController::class, 'simulate']);
     });
     // Public: the HMAC signature over the raw body is the only credential.
-    Route::middleware(['marketplace.enabled', 'throttle:300,1'])->post('/marketplace/billing/webhooks/sandbox', [BillingWebhookController::class, 'sandbox']);
+    Route::middleware(['marketplace.enabled', 'throttle:300,1,marketplace-webhook'])->post('/marketplace/billing/webhooks/sandbox', [BillingWebhookController::class, 'sandbox']);
 
     // Staff (slice 2). Separate permissions: moderation, support (read-only), billing, super-admin.
-    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:240,1'])->prefix('admin/marketplace')->group(function () {
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:240,1,marketplace-admin'])->prefix('admin/marketplace')->group(function () {
         Route::middleware('permission:marketplace.vendors.view')->group(function () {
             Route::get('/vendors', [VendorReviewController::class, 'index']);
             Route::get('/vendors/{vendor}', [VendorReviewController::class, 'show']);

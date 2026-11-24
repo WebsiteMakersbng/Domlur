@@ -298,7 +298,7 @@ export function PmListings() {
             {showArchived ? 'Back to active' : 'View archived'}
           </button>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <input
             placeholder="Search by title or locality…"
             value={search}
@@ -590,8 +590,8 @@ export function PmListings() {
                 onChange={() => toggleSelected(l.id)}
               />
             )}
-            <div className="flex-1">
-            <div className="flex items-center justify-between">
+            <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <Link to={`/listings/${l.id}`} className="font-semibold text-brand-ink hover:underline">
                   {l.title}
@@ -605,7 +605,7 @@ export function PmListings() {
                   {l.available_from ? ` · Available ${new Date(l.available_from).toLocaleDateString()}` : ''}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {!showArchived && (
                   <span className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${STATUS_COLORS[l.status]}`}>{l.status}</span>
                 )}

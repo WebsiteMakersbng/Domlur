@@ -86,6 +86,10 @@ function ListingForm({ vendorId, defaultCategory, existing, onDone, onCancel }: 
   });
 
   const isLive = existing?.status === 'published';
+  // A required <select> whose <option>s have not arrived yet fails native validation and swallows the click with no
+  // feedback, so the form is only submittable once the category list can actually supply a value.
+  const categoryReady = categories.data?.some((c) => c.slug === category) ?? false;
+  const canSave = !save.isPending && (!!existing || categoryReady);
   return (
     <form onSubmit={(e) => { e.preventDefault(); setError(null); save.mutate(); }} className="space-y-4">
       {isLive && <Notice tone="amber">This service is live. Your changes are reviewed before they replace what customers see.</Notice>}
@@ -102,7 +106,7 @@ function ListingForm({ vendorId, defaultCategory, existing, onDone, onCancel }: 
       <Field label="Description" htmlFor="ls-desc"><textarea id="ls-desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className={INPUT} /></Field>
       {fields.isLoading ? <p className="text-sm text-brand-muted">Loading fields…</p> : fields.data && <AttributeInputs fields={fields.data.fields} values={attrs} onChange={(k, v) => setAttrs((a) => { const n = { ...a }; if (v === undefined) delete n[k]; else n[k] = v; return n; })} />}
       <div className="flex gap-2">
-        <button disabled={save.isPending} className={BTN_PRIMARY}>{save.isPending ? 'Saving…' : isLive ? 'Send change for review' : 'Save'}</button>
+        <button disabled={!canSave} className={BTN_PRIMARY}>{save.isPending ? 'Saving…' : isLive ? 'Send change for review' : 'Save'}</button>
         <button type="button" onClick={onCancel} className={BTN_GHOST}>Cancel</button>
       </div>
     </form>
