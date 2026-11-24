@@ -129,6 +129,26 @@ test('vendor onboarding, verification, paid plan, service rejection/correction/p
   await staffContext.close();
 });
 
+test('new service: a failed category load explains itself and can be retried', async ({ page, request }) => {
+  // Uses the seeded verified vendor so this test does not depend on another test having onboarded one first.
+  await login(page, request, 'active.vendor@domlur.test');
+  // The category list is the only thing standing between the user and a save, so break it deliberately.
+  let fail = true;
+  await page.route('**/api/v1/marketplace/categories', route => (fail ? route.abort() : route.continue()));
+  await page.goto('/vendor/services');
+  await page.getByRole('button', { name: '+ New service', exact: true }).click();
+  await expect(page.getByText('We could not load the category list.', { exact: true })).toBeVisible();
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save).toBeDisabled();
+  // A disabled button must say why, and point at the way out, rather than sitting there inert.
+  await expect(page.getByText('We could not load the category list. Use Try again above.', { exact: true })).toBeVisible();
+  fail = false;
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByLabel('Category', { exact: true })).toContainText('Home Services');
+  await expect(save).toBeEnabled();
+  await expect(page.getByText(/Use Try again above/)).toHaveCount(0);
+});
+
 test('live banner edit preserves approved public creative; vendor performance date presets work', async ({ page, request }) => {
   await login(page, request, 'active.vendor@domlur.test');
   const before = await (await request.get(`${API}/marketplace/banners?placement=home_top`)).json();

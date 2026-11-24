@@ -7,7 +7,7 @@ Starting origin/main: `5d0de62df89f26c377d5faa0c8ce37a426e71f92`. Clean isolated
 | Check | Result |
 | --- | --- |
 | `php artisan test` (API) | **414 passed, 9 skipped, 2284 assertions** |
-| `npx playwright test` (E2E, marketplace ON, desktop + 390px mobile) | **43 passed** |
+| `npx playwright test` (E2E, marketplace ON, desktop + 390px mobile) | **44 passed** |
 | `npm run lint` (oxlint) | pass — 6 pre-existing warnings, no errors |
 | `npx tsc -b` | pass |
 | `npm run build` | pass |
@@ -42,6 +42,8 @@ Each was reproduced in the browser or with a failing test **before** the fix, th
 3. **Moderator, `/admin/listing-review`: contact-leak warning failed normal-text contrast.** Measured in the browser at 12px: `rgb(214,69,69)` on white = **4.378:1**, below the 4.5:1 requirement. Fixed the warning component only (`webapp/src/components/marketplace/ui.tsx`, `text-brand-danger` → `text-red-700`). Regression computes the real contrast from computed styles and asserts ≥ 4.5.
 
 4. **Vendor, `/vendor/services`: the first "Save" on a new service was a silent dead click.** The required Category `<select>` has no `<option>` until the category query resolves, so native validation blocked submission with no visible message and **no request was sent** (confirmed from the Playwright trace: the listing `POST` never appears). Nothing was persisted and the user got no feedback. Fixed in `webapp/src/pages/vendor/VendorServices.tsx` by disabling Save until the category list can supply a value; regression asserts `Draft saved. Submit it when you are ready.` and that exactly one draft row exists.
+
+   A disabled button with no explanation is still bad feedback, so the blocked state now always states its reason next to the button (loading, or a category that no longer exists) and is linked to it with `aria-describedby`. If the category request fails, a "Try again" retry is offered instead of leaving the form permanently unusable; a separate regression aborts that request, asserts the reason and the retry, then resumes it and asserts Save re-enables.
 
 5. **Guest/customer, directory → login: valid credentials returned 429.** Reproduced with a failing API test: 12 successful public category reads, then a login that should succeed returned 429. Laravel's numeric throttle middleware keyed every `throttle:N,1` route to the same unprefixed signature, so unrelated route groups shared one bucket. Fixed in `api/routes/api.php` by naming each marketplace counter (`marketplace-public`, `-reveal`, `-contact`, `-report`, `-vendor`, `-onboarding`, `-plans`, `-billing`, `-webhook`, `-admin`) **without raising any limit**. `MarketplaceThrottleIsolationTest` confirms browsing no longer consumes login attempts, that ten failed logins still block the eleventh, and that vendor reads do not consume onboarding/report attempts.
 

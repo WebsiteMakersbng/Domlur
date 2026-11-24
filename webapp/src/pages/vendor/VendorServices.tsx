@@ -87,16 +87,32 @@ function ListingForm({ vendorId, defaultCategory, existing, onDone, onCancel }: 
 
   const isLive = existing?.status === 'published';
   // A required <select> whose <option>s have not arrived yet fails native validation and swallows the click with no
-  // feedback, so the form is only submittable once the category list can actually supply a value.
+  // feedback, so the form is only submittable once the category list can actually supply a value. While it cannot, the
+  // reason is always stated and a failed load can be retried, so Save is never a dead button with no explanation.
   const categoryReady = categories.data?.some((c) => c.slug === category) ?? false;
-  const canSave = !save.isPending && (!!existing || categoryReady);
+  const needsCategory = !existing;
+  const saveBlockedReason = !needsCategory ? null
+    : categories.isError ? 'We could not load the category list.'
+    : categories.isLoading ? 'Loading the category list…'
+    : !categoryReady ? 'This category is no longer available. Pick another one.'
+    : null;
+  const canSave = !save.isPending && !saveBlockedReason;
   return (
     <form onSubmit={(e) => { e.preventDefault(); setError(null); save.mutate(); }} className="space-y-4">
       {isLive && <Notice tone="amber">This service is live. Your changes are reviewed before they replace what customers see.</Notice>}
       {error && <Notice tone="red">{error}</Notice>}
+      {categories.isError && (
+        <Notice tone="red" title="We could not load the category list.">
+          A service needs a category, so it cannot be saved yet.{' '}
+          <button type="button" onClick={() => categories.refetch()} className="font-semibold text-brand-navy underline">
+            Try again
+          </button>
+        </Notice>
+      )}
       {!existing && (
         <Field label="Category" htmlFor="ls-cat">
-          <select id="ls-cat" value={category} onChange={(e) => { setCategory(e.target.value); setAttrs({}); }} className={INPUT} required>
+          <select id="ls-cat" value={category} onChange={(e) => { setCategory(e.target.value); setAttrs({}); }} className={INPUT} required disabled={categories.isLoading || categories.isError}>
+            {categories.isLoading && <option value="">Loading categories…</option>}
             {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
         </Field>
@@ -105,9 +121,10 @@ function ListingForm({ vendorId, defaultCategory, existing, onDone, onCancel }: 
       <Field label="Short summary" htmlFor="ls-sum" hint="Up to 280 characters. No phone numbers, emails or links."><input id="ls-sum" maxLength={280} value={summary} onChange={(e) => setSummary(e.target.value)} className={INPUT} /></Field>
       <Field label="Description" htmlFor="ls-desc"><textarea id="ls-desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className={INPUT} /></Field>
       {fields.isLoading ? <p className="text-sm text-brand-muted">Loading fields…</p> : fields.data && <AttributeInputs fields={fields.data.fields} values={attrs} onChange={(k, v) => setAttrs((a) => { const n = { ...a }; if (v === undefined) delete n[k]; else n[k] = v; return n; })} />}
-      <div className="flex gap-2">
-        <button disabled={!canSave} className={BTN_PRIMARY}>{save.isPending ? 'Saving…' : isLive ? 'Send change for review' : 'Save'}</button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={!canSave} aria-describedby={saveBlockedReason ? 'ls-save-blocked' : undefined} className={BTN_PRIMARY}>{save.isPending ? 'Saving…' : isLive ? 'Send change for review' : 'Save'}</button>
         <button type="button" onClick={onCancel} className={BTN_GHOST}>Cancel</button>
+        {saveBlockedReason && <p id="ls-save-blocked" className="text-xs text-brand-muted">{saveBlockedReason}{categories.isError && ' Use Try again above.'}</p>}
       </div>
     </form>
   );
