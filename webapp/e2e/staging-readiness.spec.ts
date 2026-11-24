@@ -29,7 +29,8 @@ test.describe('duplicate checkout prevention', () => {
     const calls = await Promise.all(Array.from({ length: 6 }, () => request.post(`${API}/marketplace/billing/customer/orders`, { headers: h })));
     const ids = new Set<string>();
     for (const c of calls) {
-      expect(c.ok()).toBeTruthy();
+      // Same assertion as before; the message just puts the status and body into the failure report.
+      expect(c.ok(), `checkout returned ${c.status()}: ${(await c.text()).slice(0, 300)}`).toBeTruthy();
       ids.add((await c.json()).data.id);
     }
     expect(ids.size).toBe(1);

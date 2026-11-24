@@ -95,6 +95,8 @@ jobs:
   # Browser journey (not a required check): builds the webapp and drives a real Chromium through browse -> sandbox
   # checkout -> contact reveal against a disposable SQLite API seeded with fictional data (webapp/e2e/start-api.sh).
   # Marketplace and the payment simulator are switched on for that throwaway process only; repository defaults stay off.
+  # PHP 8.4 here on purpose: Laravel only honours the sqlite `transaction_mode` (BEGIN IMMEDIATE) on PHP >= 8.4, and the
+  # disposable SQLite API needs it for parallel requests (see webapp/e2e/start-api.sh). The `api` job stays on 8.2.
   e2e:
     needs: changes
     if: needs.changes.outputs.api == 'true' || needs.changes.outputs.webapp == 'true'
@@ -104,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.2', coverage: none }
+        with: { php-version: '8.4', coverage: none }
       - run: composer install --no-interaction --prefer-dist
         working-directory: api
       - uses: actions/setup-node@v4
@@ -117,4 +119,9 @@ jobs:
         working-directory: webapp
       - uses: actions/upload-artifact@v4
         if: failure()
-        with: { name: playwright-traces, path: webapp/test-results, retention-days: 7 }
+        with:
+          name: playwright-traces
+          path: |
+            webapp/test-results
+            api/storage/logs/*.log
+          retention-days: 7

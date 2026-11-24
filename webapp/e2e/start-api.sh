@@ -7,6 +7,9 @@ DB="${E2E_DB:-/tmp/domlur-e2e.sqlite}"
 export E2E_TOKENS_FILE="${E2E_TOKENS_FILE:-/tmp/domlur-e2e-tokens.json}"
 rm -f "$DB" && touch "$DB"
 export APP_ENV=local APP_DEBUG=false DB_CONNECTION=sqlite DB_DATABASE="$DB" CACHE_STORE=file SESSION_DRIVER=array QUEUE_CONNECTION=sync MAIL_MAILER=log
+# SQLite has no row locks, so the app's lockForUpdate() serialisation is a no-op here. Without these, parallel writers hit
+# "database is locked" (HTTP 500) instead of queueing: IMMEDIATE takes the write lock up front and the timeout makes losers wait.
+export DB_TRANSACTION_MODE=IMMEDIATE DB_BUSY_TIMEOUT=10000 DB_JOURNAL_MODE=WAL
 export MARKETPLACE_ENABLED=true MARKETPLACE_BILLING_SIMULATOR=true MARKETPLACE_BILLING_WEBHOOK_SECRET=e2e-secret MARKETPLACE_LIVE_CHECKOUT=false
 [ -f .env ] || cp .env.example .env
 php artisan key:generate --force >/dev/null

@@ -38,10 +38,13 @@ return [
             'database' => env('DB_DATABASE', database_path('database.sqlite')),
             'prefix' => '',
             'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
+            // Defaults are Laravel's. The disposable browser-test API overrides them (webapp/e2e/start-api.sh): SQLite has no
+            // row locks, so lockForUpdate() is a no-op there and parallel requests need serialised writers (IMMEDIATE) plus a wait.
+            // Laravel only applies transaction_mode on PHP >= 8.4; on older PHP it silently stays DEFERRED.
+            'busy_timeout' => env('DB_BUSY_TIMEOUT'),
+            'journal_mode' => env('DB_JOURNAL_MODE'),
             'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
+            'transaction_mode' => env('DB_TRANSACTION_MODE', 'DEFERRED'),
         ],
 
         'mysql' => [
