@@ -7,6 +7,7 @@ use App\Http\Resources\CatalogPresenter;
 use App\Models\CatalogCategory;
 use App\Models\CatalogListing;
 use App\Models\Locality;
+use App\Services\Marketplace\ListingViewTracker;
 use App\Support\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -78,12 +79,14 @@ class ListingController extends Controller
         ]);
     }
 
-    public function show(string $slug)
+    public function show(Request $request, ListingViewTracker $views, string $slug)
     {
-        $listing = CatalogListing::eligible()->with(['category', 'city', 'locality'])->where('slug', $slug)->first();
+        $listing = CatalogListing::eligible()->with(['category', 'city', 'locality', 'vendor'])->where('slug', $slug)->first();
         if (! $listing) {
             return ApiResponse::error('listing_not_found', 'That listing is not available.', 404);
         }
+
+        $views->record($request, $listing, $request->user('sanctum'));
 
         return ApiResponse::ok(CatalogPresenter::listing($listing, $listing->category->activeFields()->get(), detail: true));
     }

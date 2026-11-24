@@ -283,3 +283,13 @@ export interface StaffReport {
   handled_at: string | null;
   resolution_note: string | null;
 }
+
+export interface VendorPerformance {
+  range: { from: string; to: string };
+  totals: { views: number; contact_reveals: number };
+  views_tracking: { started_on: string | null; range_has_untracked_days: boolean; range_fully_untracked: boolean };
+  /** views is null on days before view counting began (not recorded, which is different from zero). */
+  by_day: { date: string; views: number | null; contact_reveals: number }[];
+  by_listing: { id: number; title: string; status: string; views: number; contact_reveals: number }[];
+  notes: { views: string; contact_reveals: string };
+}

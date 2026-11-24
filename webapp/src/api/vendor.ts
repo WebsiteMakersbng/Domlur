@@ -4,6 +4,7 @@ import type {
   VendorBanner,
   VendorDetail,
   VendorListing,
+  VendorPerformance,
   VendorSummary,
 } from '@/types/marketplace';
 
@@ -23,6 +24,7 @@ export const vendorApi = {
   businesses: () => api.get<VendorSummary[]>('/vendor/businesses'),
   onboard: (body: OnboardInput) => api.post<VendorDetail>('/vendor/businesses', body),
   show: (id: number) => api.get<VendorDetail>(base(id)),
+  performance: (id: number, range: { from: string; to: string }) => api.get<VendorPerformance>(`${base(id)}/performance`, range),
   update: (id: number, body: Record<string, unknown>) => api.put<VendorDetail>(base(id), body),
   submit: (id: number) => api.post<VendorDetail>(`${base(id)}/submit`),
 

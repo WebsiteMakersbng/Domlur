@@ -49,6 +49,7 @@ use App\Http\Controllers\Api\V1\Admin\Marketplace\BillingOrderController;
 use App\Http\Controllers\Api\V1\Vendor\BannerController as VendorBannerController;
 use App\Http\Controllers\Api\V1\Vendor\BusinessController as VendorBusinessController;
 use App\Http\Controllers\Api\V1\Vendor\ListingController as VendorListingController;
+use App\Http\Controllers\Api\V1\Vendor\PerformanceController as VendorPerformanceController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -113,6 +114,8 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [VendorBusinessController::class, 'show']);
             Route::put('/', [VendorBusinessController::class, 'update']);
             Route::post('/submit', [VendorBusinessController::class, 'submit']);
+
+            Route::get('/performance', [VendorPerformanceController::class, 'show']);
 
             Route::get('/billing', [VendorBillingController::class, 'show']);
             Route::post('/billing/orders', [VendorBillingController::class, 'createOrder']);

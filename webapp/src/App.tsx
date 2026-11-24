@@ -48,6 +48,7 @@ import { VendorProfile } from '@/pages/vendor/VendorProfile';
 import { VendorServices } from '@/pages/vendor/VendorServices';
 import { VendorBanners } from '@/pages/vendor/VendorBanners';
 import { VendorBilling } from '@/pages/vendor/VendorBilling';
+import { VendorPerformance } from '@/pages/vendor/VendorPerformance';
 import { VendorSupport } from '@/pages/vendor/VendorSupport';
 import { MARKETPLACE_ENABLED } from '@/lib/flags';
 import { DirectoryHome } from '@/pages/directory/DirectoryHome';
@@ -112,6 +113,7 @@ function App() {
                 <Route index element={<VendorOverview />} />
                 <Route path="profile" element={<VendorProfile />} />
                 <Route path="services" element={<VendorServices />} />
+                <Route path="performance" element={<VendorPerformance />} />
                 <Route path="banners" element={<VendorBanners />} />
                 <Route path="billing" element={<VendorBilling />} />
                 <Route path="support" element={<VendorSupport />} />
