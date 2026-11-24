@@ -13,7 +13,7 @@ const ITEMS: SidebarItem[] = [
   { to: '/vendor/performance', label: 'Performance', icon: BarChart3 },
   { to: '/vendor/banners', label: 'Banner Ads', icon: Megaphone },
   { to: '/vendor/billing', label: 'Billing', icon: CreditCard },
-  { to: '/notifications', label: 'Notifications', icon: Bell },
+  { to: '/vendor/notifications', label: 'Notifications', icon: Bell },
   { to: '/vendor/support', label: 'Support', icon: LifeBuoy },
 ];
 

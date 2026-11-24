@@ -116,6 +116,7 @@ function App() {
                 <Route path="performance" element={<VendorPerformance />} />
                 <Route path="banners" element={<VendorBanners />} />
                 <Route path="billing" element={<VendorBilling />} />
+                <Route path="notifications" element={<Notifications />} />
                 <Route path="support" element={<VendorSupport />} />
               </Route>
             </>

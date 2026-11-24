@@ -16,7 +16,9 @@ const LISTINGS: MenuGroup = {
   items: [
     { label: 'All Listings', to: '/browse' },
     { label: 'Flats', to: '/browse?q=flat' },
-    { label: 'PG / Rentals', to: '/browse?q=pg' },
+    // With the marketplace on, PG / Rentals is a directory category; otherwise it stays the property search. Desktop and
+    // mobile menus both render this group, so one definition keeps them in step.
+    { label: 'PG / Rentals', to: MARKETPLACE_ENABLED ? '/directory/pg-rentals' : '/browse?q=pg' },
     { label: 'Rooms & Flatmates', to: '/browse?q=flatmate' },
   ],
 };
