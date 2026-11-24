@@ -101,9 +101,9 @@ export function VendorPerformance() {
           </Card>
 
           <Card title="By day">
-            <div className="max-h-72 overflow-auto">
+            {/* tabIndex/role make the scroll container reachable by keyboard, so a keyboard user can scroll the day list. */}
+            <div className="max-h-72 overflow-auto" tabIndex={0} role="region" aria-label="Daily listing views and contact reveals">
               <table className="w-full text-left text-sm">
-                <caption className="sr-only">Daily listing views and contact reveals</caption>
                 <thead><tr className="border-b border-brand-hairline text-xs text-brand-muted">
                   <th scope="col" className="py-2 pr-3">Date</th><th scope="col" className="py-2 pr-3 text-right">Views</th><th scope="col" className="py-2 text-right">Contact reveals</th>
                 </tr></thead>

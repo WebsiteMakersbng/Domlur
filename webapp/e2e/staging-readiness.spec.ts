@@ -84,6 +84,11 @@ test.describe('existing property and rent flows are unaffected by the marketplac
 
 test.describe('accessibility (automated axe sweep; does not replace screen-reader testing)', () => {
   const pages: Array<[string, string, string?]> = [
+    // The home page and the property browse/login screens were previously outside this sweep, which is how a 3.05:1
+    // accent and several unlabelled selects survived. They are the highest-traffic pages, so they are covered first.
+    ['home', '/'],
+    ['browse properties', '/browse'],
+    ['login', '/login'],
     ['directory home', '/directory'],
     ['category page', '/directory/pg-rentals'],
     ['listing, signed out', '/directory/pg-rentals/e2e-stay-01'],
@@ -91,6 +96,7 @@ test.describe('accessibility (automated axe sweep; does not replace screen-reade
     ['listing, signed in with a pass', '/directory/pg-rentals/e2e-stay-01', 'a11y@e2e.test'],
     ['vendor overview', '/vendor', 'stay.owner@e2e.test'],
     ['vendor billing', '/vendor/billing', 'stay.owner@e2e.test'],
+    ['vendor performance', '/vendor/performance', 'stay.owner@e2e.test'],
   ];
   for (const [name, path, who] of pages) {
     test(`no serious or critical axe violations: ${name}`, async ({ page }) => {

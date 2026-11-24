@@ -7,7 +7,7 @@ Starting origin/main: `5d0de62df89f26c377d5faa0c8ce37a426e71f92`. Clean isolated
 | Check | Result |
 | --- | --- |
 | `php artisan test` (API) | **414 passed, 9 skipped, 2284 assertions** |
-| `npx playwright test` (E2E, marketplace ON, desktop + 390px mobile) | **44 passed** |
+| `npx playwright test` (E2E, marketplace ON, desktop + 390px mobile) | **49 passed** |
 | `npm run lint` (oxlint) | pass — 6 pre-existing warnings, no errors |
 | `npx tsc -b` | pass |
 | `npm run build` | pass |
@@ -46,6 +46,22 @@ Each was reproduced in the browser or with a failing test **before** the fix, th
    A disabled button with no explanation is still bad feedback, so the blocked state now always states its reason next to the button (loading, or a category that no longer exists) and is linked to it with `aria-describedby`. If the category request fails, a "Try again" retry is offered instead of leaving the form permanently unusable; a separate regression aborts that request, asserts the reason and the retry, then resumes it and asserts Save re-enables.
 
 5. **Guest/customer, directory → login: valid credentials returned 429.** Reproduced with a failing API test: 12 successful public category reads, then a login that should succeed returned 429. Laravel's numeric throttle middleware keyed every `throttle:N,1` route to the same unprefixed signature, so unrelated route groups shared one bucket. Fixed in `api/routes/api.php` by naming each marketplace counter (`marketplace-public`, `-reveal`, `-contact`, `-report`, `-vendor`, `-onboarding`, `-plans`, `-billing`, `-webhook`, `-admin`) **without raising any limit**. `MarketplaceThrottleIsolationTest` confirms browsing no longer consumes login attempts, that ten failed logins still block the eleventh, and that vendor reads do not consume onboarding/report attempts.
+
+## UI/UX pass (accessibility and dead controls)
+
+Measured in the browser at 1440 and 390 with axe (wcag2a/wcag2aa) rather than judged by eye. Every issue below was reproduced first and re-measured after the fix; the same 12 pages × 2 viewports now report **zero** serious or critical violations.
+
+6. **Brand accent failed WCAG AA wherever it carried text.** `#f26b1d` on white measured **3.045:1** (needs 4.5), affecting the active nav item, the primary "Search" and "Log in" buttons, and the `.com` wordmark. `#d9580d` was no better at 3.924:1. Fixed at the token level in `src/index.css`: `brand-amber` is now `#b8480a` (5.29:1 on white, and it also clears canvas and the amber-soft tint), with the bright hue preserved as `brand-amber-bright` for the footer wordmark, where it sits on navy and clears the 3:1 large-text bar. `BTN_ORANGE` switched from dark ink to white text, since dark ink on the new shade is only 3.19:1.
+
+7. **The home "Near Me" area select was inert markup.** It had no `value`, no `onChange`, and four hardcoded options, so choosing a neighbourhood changed nothing. The page was already fetching localities for the "popular localities" section and simply never used them here. Now bound to that real data with an "Any area" default and included in the search query.
+
+8. **Six selects and all login inputs had no accessible name.** The Browse filters (sort, budget, type, BHK, furnishing, gender) used `<label>` elements with no `htmlFor`/`id`, so they were visually but not programmatically labelled — an axe `select-name` violation on a critical path. The home hero search, category and area controls and every field on `/login` relied on `placeholder` alone. All now have explicit names; the login fields also gained `autoComplete` hints.
+
+9. **The vendor performance "By day" table could not be scrolled by keyboard.** A `max-h-72 overflow-auto` container with no focusable content is unreachable without a mouse; it is now a labelled, focusable region.
+
+10. **The ad placeholder text measured 4.25:1 on its tinted background.** Switched to `brand-charcoal-soft` (7.15:1).
+
+The axe sweep previously covered only the marketplace directory and vendor pages, which is exactly how a 3.05:1 accent and unlabelled selects on the highest-traffic pages (`/`, `/browse`, `/login`) survived. Those pages are now in the sweep, so a regression fails CI. A separate test drives the home search and asserts the area choice reaches the browse URL.
 
 ## Test-harness note (not a product change)
 

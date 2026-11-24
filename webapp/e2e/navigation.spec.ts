@@ -83,6 +83,19 @@ test('all eight launch categories open', async ({ page, request }) => {
   }
 });
 
+test('home search combines the query, category and area into the browse URL', async ({ page }) => {
+  await page.goto('/');
+  // The area select used to be inert markup: it had no value and no handler, so picking a neighbourhood did nothing.
+  const area = page.getByLabel('Area');
+  await expect(area.locator('option')).not.toHaveCount(1);
+  await area.selectOption({ label: 'Domlur' });
+  await page.getByLabel('Category').selectOption('PG');
+  await page.getByLabel('Search', { exact: true }).fill('Fictional Area Query');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page).toHaveURL(/\/browse\?q=/);
+  await expect(page.getByLabel('Search listings')).toHaveValue('Fictional Area Query PG Domlur');
+});
+
 test('directory search and filters live in the URL and survive refresh', async ({ page }) => {
   const results = page.getByRole('region', { name: 'Results' });
   const stay = (title: string) => results.locator('li a').filter({ hasText: title });

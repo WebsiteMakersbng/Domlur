@@ -314,6 +314,7 @@ export function Browse() {
             <input
               value={filters.q ?? ''}
               onChange={(e) => { setPage(1); setFilters((p) => ({ ...p, q: e.target.value || undefined })); }}
+              aria-label="Search listings"
               placeholder='Search "your office address" or locality'
               className="w-full rounded-full border border-slate-300 py-3 pl-10 pr-4 text-sm outline-none focus:ring-2 focus:ring-brand-amber shadow-sm"
             />
@@ -322,6 +323,7 @@ export function Browse() {
             <span className="text-sm font-semibold text-gray-600">Sort By:</span>
             <div className="relative">
               <select
+                aria-label="Sort by"
                 value={filters.sort}
                 onChange={(e) => setFilters((p) => ({ ...p, sort: e.target.value as ListingFilters['sort'] }))}
                 className="h-11 appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-sm font-semibold text-gray-700 outline-none focus:ring-2 focus:ring-brand-amber shadow-sm"
@@ -343,6 +345,7 @@ export function Browse() {
             
             <div className="relative">
               <select
+                aria-label="Budget"
                 value={
                   !filters.rentMin && !filters.rentMax ? 'all' :
                   filters.rentMax === 10000 ? '10000' :
@@ -372,6 +375,7 @@ export function Browse() {
 
             <div className="relative">
               <select
+                aria-label="Listing type"
                 value={filters.types.length === 0 ? 'all' : filters.types[0]}
                 onChange={(e) => {
                   setPage(1);
@@ -420,9 +424,10 @@ export function Browse() {
             <div className="w-full mt-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4 bg-white rounded-lg border border-brand-ink shadow-[2px_2px_0px_var(--color-brand-ink)]">
               
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold uppercase tracking-widest text-gray-500">Bedrooms (BHK)</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-gray-500" htmlFor="browse-bhks">Bedrooms (BHK)</label>
                 <div className="relative">
                   <select
+                    id="browse-bhks"
                     value={filters.bhks.length === 0 ? 'all' : filters.bhks[0]}
                     onChange={(e) => {
                       setPage(1);
@@ -443,9 +448,10 @@ export function Browse() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold uppercase tracking-widest text-gray-500">Furnishing</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-gray-500" htmlFor="browse-furnishing">Furnishing</label>
                 <div className="relative">
                   <select
+                    id="browse-furnishing"
                     value={filters.furnishing.length === 0 ? 'all' : filters.furnishing[0]}
                     onChange={(e) => {
                       setPage(1);
@@ -465,9 +471,10 @@ export function Browse() {
               </div>
               
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold uppercase tracking-widest text-gray-500">Gender Preference</label>
+                <label className="text-xs font-bold uppercase tracking-widest text-gray-500" htmlFor="browse-gender">Gender Preference</label>
                 <div className="relative">
                   <select
+                    id="browse-gender"
                     value={filters.gender || 'any'}
                     onChange={(e) => {
                       setPage(1);

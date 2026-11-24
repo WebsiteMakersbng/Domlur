@@ -27,7 +27,9 @@ export function BrandLogo({ inverted = false, compact = false }: { inverted?: bo
       <span className="flex flex-col leading-none">
         <span className={`font-extrabold tracking-tight ${compact ? 'text-xl' : 'text-2xl'}`}>
           <span className={inverted ? 'text-white' : 'text-brand-navy'}>Domlur</span>
-          <span className="text-brand-amber">.com</span>
+          {/* On the navy footer the darkened accent would disappear (2.56:1), so inverted keeps the bright brand hue,
+              which clears the 3:1 large-text bar there. */}
+          <span className={inverted ? 'text-brand-amber-bright' : 'text-brand-amber'}>.com</span>
         </span>
         <span className={`mt-1 text-[11px] font-medium ${inverted ? 'text-white/70' : 'text-brand-navy/80'}`}>
           Your Local Guide

@@ -46,7 +46,7 @@ const UPDATE_BADGE: Record<LocalUpdate['tag'], string> = {
 function AdSpace({ label, size, className = '' }: { label: string; size: string; className?: string }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-brand-muted/40 bg-brand-hairline/40 text-center text-brand-muted ${className}`}
+      className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-brand-muted/40 bg-brand-hairline/40 text-center text-brand-charcoal-soft ${className}`}
     >
       <span className="text-sm font-semibold uppercase tracking-wide">{label}</span>
       <span className="text-xs">({size})</span>
@@ -114,6 +114,7 @@ function SectionHeader({ title, sub, link }: { title: string; sub?: string; link
 export function Home() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('');
+  const [locality, setLocality] = useState('');
   const navigate = useNavigate();
 
   const { data: listingsPage, isLoading } = useQuery({
@@ -153,7 +154,7 @@ export function Home() {
 
   function onSearch(e: React.FormEvent) {
     e.preventDefault();
-    go([query, category].filter(Boolean).join(' '));
+    go([query, category, locality].filter(Boolean).join(' '));
   }
 
   const listings = listingsPage?.data ?? [];
@@ -194,6 +195,7 @@ export function Home() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label="Search"
                 placeholder="Search for flats, PGs, restaurants, services…"
                 className="min-w-0 flex-1 bg-transparent py-3.5 text-sm placeholder:text-brand-muted focus:outline-none"
               />
@@ -201,6 +203,7 @@ export function Home() {
             </label>
             <div className="relative border-t border-brand-hairline sm:w-44 sm:border-l sm:border-t-0">
               <select
+                aria-label="Category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="h-full w-full appearance-none bg-transparent px-4 py-3.5 text-sm focus:outline-none"
@@ -214,11 +217,16 @@ export function Home() {
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
             </div>
             <div className="relative border-t border-brand-hairline sm:w-36 sm:border-l sm:border-t-0">
-              <select className="h-full w-full appearance-none bg-transparent px-4 py-3.5 text-sm focus:outline-none">
-                <option>Near Me</option>
-                <option>Domlur</option>
-                <option>Indiranagar</option>
-                <option>HAL</option>
+              <select
+                aria-label="Area"
+                value={locality}
+                onChange={(e) => setLocality(e.target.value)}
+                className="h-full w-full appearance-none bg-transparent px-4 py-3.5 text-sm focus:outline-none"
+              >
+                <option value="">Any area</option>
+                {(localities ?? []).map((l) => (
+                  <option key={l.id} value={l.name}>{l.name}</option>
+                ))}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
             </div>
@@ -356,7 +364,7 @@ export function Home() {
               <House className="h-8 w-8 text-brand-navy" strokeWidth={1.75} />
             </span>
             <h3 className="text-lg font-bold text-brand-ink">Post Your Property</h3>
-            <p className="max-w-[16rem] text-xs text-brand-muted">Reach thousands of potential buyers and tenants in Domlur.</p>
+            <p className="max-w-[16rem] text-xs text-brand-charcoal-soft">Reach thousands of potential buyers and tenants in Domlur.</p>
             <Link to="/become-pm" className="mt-2 rounded-md bg-brand-navy px-5 py-2 text-sm font-bold text-white hover:bg-brand-navy-dark">
               Post Now – It's Free!
             </Link>

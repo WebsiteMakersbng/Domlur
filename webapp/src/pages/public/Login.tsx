@@ -121,8 +121,8 @@ export function Login() {
 
         {step === 'login' && (
           <form onSubmit={handleLogin} className="space-y-3">
-            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={INPUT} />
-            <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className={INPUT} />
+            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" autoComplete="email" placeholder="Email address" className={INPUT} />
+            <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" autoComplete="current-password" placeholder="Password" className={INPUT} />
             <button disabled={busy} className={PRIMARY}>
               Log in
             </button>
@@ -134,8 +134,8 @@ export function Login() {
 
         {step === 'signup' && (
           <form onSubmit={handleSignup} className="space-y-3">
-            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className={INPUT} />
-            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={INPUT} />
+            <input required value={name} onChange={(e) => setName(e.target.value)} aria-label="Full name" autoComplete="name" placeholder="Full name" className={INPUT} />
+            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" autoComplete="email" placeholder="Email address" className={INPUT} />
             <div>
               <PasswordInput
                 required
@@ -143,6 +143,8 @@ export function Login() {
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                aria-label="Password"
+                autoComplete="new-password"
                 placeholder="Password"
                 className={INPUT}
               />
@@ -153,6 +155,8 @@ export function Login() {
              
               value={passwordConfirmation}
               onChange={(e) => setPasswordConfirmation(e.target.value)}
+              aria-label="Confirm password"
+              autoComplete="new-password"
               placeholder="Confirm password"
               className={INPUT}
             />
@@ -168,7 +172,7 @@ export function Login() {
               &larr; Back
             </button>
             <p className="text-sm text-brand-charcoal-soft">We'll email you a link to reset your password.</p>
-            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={INPUT} />
+            <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" autoComplete="email" placeholder="Email address" className={INPUT} />
             <button disabled={busy} className={PRIMARY}>
               Send reset link
             </button>

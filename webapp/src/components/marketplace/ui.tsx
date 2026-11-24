@@ -7,7 +7,7 @@ export const INPUT =
 export const BTN_PRIMARY =
   'rounded-lg bg-brand-navy px-4 py-2 text-sm font-bold text-white hover:bg-brand-navy-dark disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy';
 export const BTN_ORANGE =
-  'rounded-lg bg-brand-amber px-4 py-2 text-sm font-bold text-brand-ink hover:brightness-95 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-amber';
+  'rounded-lg bg-brand-amber px-4 py-2 text-sm font-bold text-white hover:bg-brand-amber-dark disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy';
 export const BTN_GHOST =
   'rounded-lg border border-brand-hairline bg-brand-surface px-3 py-1.5 text-sm font-semibold text-brand-charcoal hover:bg-brand-canvas disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy';
 export const BTN_DANGER =

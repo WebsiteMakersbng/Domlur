@@ -6,9 +6,14 @@
  */
 @theme {
   /* Domlur.com — orange accent (kept on the old "amber" token names so
-     every existing screen picks up the new brand without a rename). */
-  --color-brand-amber: #f26b1d;
-  --color-brand-amber-dark: #d9580d;
+     every existing screen picks up the new brand without a rename).
+     The accent is ALSO used as text/button-background on white, so it must clear 4.5:1 there. The original
+     #f26b1d measured 3.05:1 (and #d9580d only 3.92:1), failing WCAG AA for normal text. These values are the
+     brand hue darkened just far enough to pass on white, canvas and amber-soft alike. The bright hue is kept
+     as -bright for decorative marks that never carry meaning on their own. */
+  --color-brand-amber: #b8480a;
+  --color-brand-amber-dark: #9c3d08;
+  --color-brand-amber-bright: #f26b1d;
   --color-brand-amber-soft: #fff1e8;
 
   /* Domlur.com — primary navy */
