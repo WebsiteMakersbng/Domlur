@@ -5,6 +5,7 @@ import type {
   CatalogListing,
   CatalogPage,
   PublicBanner,
+  ReportReason,
   RevealedContact,
 } from '@/types/marketplace';
 
@@ -36,4 +37,11 @@ export const contactApi = {
   reveal: (slug: string) => api.post<RevealedContact>(`/marketplace/listings/${encodeURIComponent(slug)}/reveal-contact`, {}),
   /** Re-opens an ALREADY unlocked contact. 409 not_revealed when locked; it can never spend an unlock. */
   reopen: (slug: string) => api.get<RevealedContact>(`/marketplace/listings/${encodeURIComponent(slug)}/contact`),
+};
+
+export const reportApi = {
+  reasons: () => api.get<ReportReason[]>('/marketplace/report-reasons'),
+  /** One open report per person per listing (409 already_reported). Does not change the listing. */
+  report: (slug: string, body: { reason_code: string; details?: string }) =>
+    api.post<{ id: number; status: string }>(`/marketplace/listings/${encodeURIComponent(slug)}/report`, body),
 };

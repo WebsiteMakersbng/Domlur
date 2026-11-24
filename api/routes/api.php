@@ -4,6 +4,8 @@ use App\Http\Controllers\Api\V1\Admin\CouponController;
 use App\Http\Controllers\Api\V1\Admin\Marketplace\CategoryController as AdminCatalogCategoryController;
 use App\Http\Controllers\Api\V1\Marketplace\CategoryController as CatalogCategoryController;
 use App\Http\Controllers\Api\V1\Marketplace\ContactRevealController;
+use App\Http\Controllers\Api\V1\Marketplace\ListingReportController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\ReportReviewController;
 use App\Http\Controllers\Api\V1\Marketplace\ListingController as CatalogListingController;
 use App\Http\Controllers\Api\V1\Admin\ModerationController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
@@ -88,6 +90,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/listings/{slug}', [CatalogListingController::class, 'show']);
         Route::get('/banners', [PublicBannerController::class, 'index']);
         Route::get('/banners/{id}/image', [PublicBannerController::class, 'image'])->whereNumber('id');
+        Route::get('/report-reasons', [ListingReportController::class, 'reasons']);
     });
 
     // Protected contact reveal (slice 4). Signed in + active customer pass + eligible listing on EVERY request; no caching.
@@ -95,6 +98,9 @@ Route::prefix('v1')->group(function () {
         Route::post('/reveal-contact', [ContactRevealController::class, 'reveal'])->middleware('throttle:30,1');
         Route::get('/contact', [ContactRevealController::class, 'show'])->middleware('throttle:60,1');
     });
+
+    // Report this listing (slice 6). Signed in; throttled; one open report per person per listing.
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:10,1'])->post('/marketplace/listings/{slug}/report', [ListingReportController::class, 'store']);
 
     // Vendor portal (slice 2). Every {vendor} route is resolved from the caller's own memberships
     // (EnsureVendorMember): someone else's business, listing or banner is a 404.
@@ -176,6 +182,12 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:marketplace.content.stop')->group(function () {
             Route::post('/listings/{listing}/stop', [ListingReviewController::class, 'stop']);
             Route::post('/banners/{banner}/stop', [BannerReviewController::class, 'stop']);
+        });
+
+        Route::middleware('permission:marketplace.reports.handle')->group(function () {
+            Route::get('/reports', [ReportReviewController::class, 'index']);
+            Route::post('/reports/{report}/resolve', [ReportReviewController::class, 'resolve']);
+            Route::post('/reports/{report}/dismiss', [ReportReviewController::class, 'dismiss']);
         });
 
         Route::middleware('permission:marketplace.billing.view')->group(function () {

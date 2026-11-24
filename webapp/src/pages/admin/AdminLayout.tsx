@@ -1,5 +1,5 @@
 import { Navigate } from 'react-router-dom';
-import { BarChart3, Building2, ClipboardCheck, ClipboardList, History, House, Image, MessageSquareText, Settings, Ticket, Users } from 'lucide-react';
+import { BarChart3, Building2, ClipboardCheck, ClipboardList, Flag, History, House, Image, MessageSquareText, Settings, Ticket, Users } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { MARKETPLACE_ENABLED } from '@/lib/flags';
 import { ROLES } from '@/types/models';
@@ -23,6 +23,7 @@ const MARKET: (SidebarItem & { perm: string })[] = [
   { to: '/admin/vendors', label: 'Marketplace Vendors', icon: Building2, perm: 'marketplace.vendors.view' },
   { to: '/admin/listing-review', label: 'Listing Review', icon: ClipboardCheck, perm: 'marketplace.content.review' },
   { to: '/admin/banner-review', label: 'Banner Review', icon: Image, perm: 'marketplace.content.review' },
+  { to: '/admin/marketplace-reports', label: 'Marketplace Reports', icon: Flag, perm: 'marketplace.reports.handle' },
 ];
 
 function useAdminItems(): SidebarItem[] {

@@ -4,6 +4,7 @@ import type {
   EntitlementRow,
   Plan,
   QueueItem,
+  StaffReport,
   StaffVendorDetail,
   StaffVendorRow,
   Vendor,
@@ -32,6 +33,10 @@ export const marketplaceAdminApi = {
   rejectListing: (id: number, reason: string) => api.post(`${A}/listings/${id}/reject`, { reason }),
   approveRevision: (id: number) => api.post(`${A}/listing-revisions/${id}/approve`),
   rejectRevision: (id: number, reason: string) => api.post(`${A}/listing-revisions/${id}/reject`, { reason }),
+
+  reports: (status = 'open') => api.get<StaffReport[]>(`${A}/reports`, { status }),
+  resolveReport: (id: number, reason: string) => api.post<StaffReport>(`${A}/reports/${id}/resolve`, { reason }),
+  dismissReport: (id: number, reason: string) => api.post<StaffReport>(`${A}/reports/${id}/dismiss`, { reason }),
 
   bannerQueue: (status = 'pending') => api.get<BannerQueueItem[]>(`${A}/banners/queue`, { status }),
   approveBanner: (id: number) => api.post(`${A}/banners/${id}/approve`),

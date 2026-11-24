@@ -5,6 +5,7 @@ import { ApiException } from '@/api/client';
 import { ErrorState } from '@/components/directory/states';
 import { AttributeValue } from '@/components/directory/AttributeValue';
 import { ContactReveal } from '@/components/directory/ContactReveal';
+import { ReportListing } from '@/components/directory/ReportListing';
 import { NotFound } from '@/pages/NotFound';
 
 function freshness(iso: string | null): string | null {
@@ -69,6 +70,7 @@ export function DirectoryListing() {
           {data.description && <p className="mt-5 whitespace-pre-line text-sm leading-relaxed text-brand-charcoal-soft">{data.description}</p>}
 
           <ContactReveal slug={data.slug} listingPath={`/directory/${categorySlug}/${listingSlug}`} />
+          <ReportListing slug={data.slug} listingPath={`/directory/${categorySlug}/${listingSlug}`} />
         </article>
       ) : null}
     </div>

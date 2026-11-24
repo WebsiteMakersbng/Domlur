@@ -264,3 +264,22 @@ export interface RevealedContact {
   contact: { phone: string | null; email: string | null };
   quota: { limit: number; used: number; remaining: number; charged: boolean };
 }
+
+export interface ReportReason { code: string; label: string }
+
+export interface StaffReport {
+  id: number;
+  status: 'open' | 'resolved' | 'dismissed';
+  reason_code: string;
+  reason: string;
+  details: string | null;
+  created_at: string | null;
+  age_hours: number | null;
+  reporter: { id: number; name: string } | null;
+  listing: {
+    id: number; title: string; slug: string; status: string; category: string | null; category_slug: string | null;
+    vendor: { id: number; name: string; status: VendorStatus } | null; open_reports: number;
+  } | null;
+  handled_at: string | null;
+  resolution_note: string | null;
+}

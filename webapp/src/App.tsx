@@ -39,6 +39,7 @@ import { TechJobDetail } from '@/pages/technician/TechJobDetail';
 import { AdminIndex, AdminLayout } from '@/pages/admin/AdminLayout';
 import { AdminMarketplaceVendors } from '@/pages/admin/AdminMarketplaceVendors';
 import { AdminListingReview } from '@/pages/admin/AdminListingReview';
+import { AdminMarketplaceReports } from '@/pages/admin/AdminMarketplaceReports';
 import { AdminBannerReview } from '@/pages/admin/AdminBannerReview';
 import { VendorShell } from '@/pages/vendor/VendorShell';
 import { VendorOnboard } from '@/pages/vendor/VendorOnboard';
@@ -166,6 +167,9 @@ function App() {
                   <Route element={<RequirePermission permissions={['marketplace.content.review']} />}>
                     <Route path="listing-review" element={<AdminListingReview />} />
                     <Route path="banner-review" element={<AdminBannerReview />} />
+                  </Route>
+                  <Route element={<RequirePermission permissions={['marketplace.reports.handle']} />}>
+                    <Route path="marketplace-reports" element={<AdminMarketplaceReports />} />
                   </Route>
                 </>
               )}

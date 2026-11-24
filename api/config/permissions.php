@@ -22,7 +22,7 @@ return [
 
         'support' => [
             'marketplace.vendors.view',     // read-only; no contact details
-            'marketplace.reports.handle',   // customer reports (arrive in a later slice)
+            'marketplace.reports.handle',   // customer reports queue (slice 6)
         ],
 
         'billing' => [
