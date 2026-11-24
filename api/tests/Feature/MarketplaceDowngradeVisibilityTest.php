@@ -10,6 +10,9 @@ use App\Models\Locality;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEntitlement;
+use App\Services\Audit\AuditLogger;
+use App\Services\Marketplace\EntitlementService;
+use App\Services\Marketplace\PlanTransitionService;
 use Database\Seeders\MarketplaceCategorySeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -337,16 +340,86 @@ class MarketplaceDowngradeVisibilityTest extends ApiTestCase
         $this->assertSame(0, $v->listings()->where('status', 'paused')->count());
     }
 
-    public function test_a_failure_while_applying_never_breaks_the_public_page(): void
+    public function test_when_applying_fails_the_public_page_still_loads_but_serves_none_of_that_businesss_items(): void
+    {
+        $v = $this->vendor();
+        $this->listing($v, 'A', 30);
+        $b = $this->listing($v, 'B', 1);
+        $b1 = $this->banner($v, 'b1', 20);
+        $b2 = $this->banner($v, 'b2', 2);
+        $this->lower($v, 1, 1);
+        $other = $this->vendor();                           // an unrelated, healthy business
+        VendorEntitlement::where('vendor_id', $other->id)->update(['ends_at' => now()->addDays(90)]);
+        $this->listing($other, 'Other', 5);
+        $this->crossBoundary();
+        Schema::drop('vendor_entitlement_keeps');           // applying reads this table, so it throws for every business with a due window
+
+        // Status AND content: the page loads, but nothing above the new limit (in fact nothing of that business) is served.
+        $this->assertSame(['Other'], $this->publicTitles());
+        $this->getJson("/api/v1/marketplace/listings/{$b->slug}")->assertNotFound();
+        $this->assertSame([], $this->publicBanners());
+        $this->getJson("/api/v1/marketplace/banners/{$b2->id}/image")->assertNotFound();
+        $this->getJson("/api/v1/marketplace/banners/{$b1->id}/image")->assertNotFound();
+        $count = collect($this->getJson('/api/v1/marketplace/categories')->json('data'))->firstWhere('slug', 'pg-rentals');
+        $this->assertSame(1, $count[collect(array_keys($count))->first(fn ($k) => str_contains($k, 'count'))]);
+        $this->assertSame(0, $v->listings()->where('status', 'paused')->count()); // rolled back whole, nothing half-applied
+        $this->assertNull(VendorEntitlement::where('vendor_id', $v->id)->where('starts_at', '<=', now())->orderByDesc('id')->first()->transition_applied_at);
+    }
+
+    public function test_once_applying_works_again_the_right_items_come_back_and_nothing_extra(): void
     {
         $v = $this->vendor();
         $this->listing($v, 'A', 30);
         $this->listing($v, 'B', 1);
-        $this->lower($v, 1, 3);
+        $b1 = $this->banner($v, 'b1', 20);
+        $this->banner($v, 'b2', 2);
+        $this->lower($v, 1, 1);
         $this->crossBoundary();
-        Schema::drop('vendor_entitlement_keeps'); // the run reads this table, so it will throw
+        Schema::drop('vendor_entitlement_keeps');
+        $this->assertSame([], $this->publicTitles());                      // failing: closed
 
-        $this->getJson('/api/v1/marketplace/listings')->assertOk();
-        $this->assertSame(0, $v->listings()->where('status', 'paused')->count()); // rolled back whole, nothing half-applied
+        Schema::create('vendor_entitlement_keeps', function (\Illuminate\Database\Schema\Blueprint $t) { // the fault is fixed
+            $t->id();
+            $t->foreignId('entitlement_id')->constrained('vendor_entitlements')->cascadeOnDelete();
+            $t->string('item_type', 10);
+            $t->unsignedBigInteger('item_id');
+            $t->timestamps();
+        });
+        $this->assertSame(['A'], $this->publicTitles());                   // exactly the fallback set: the oldest within the limit
+        $this->assertSame([$b1->id], $this->publicBanners());
+    }
+
+    public function test_one_business_failing_does_not_stop_another_from_being_applied(): void
+    {
+        $bad = $this->vendor();
+        $this->listing($bad, 'Bad-old', 30);
+        $this->listing($bad, 'Bad-new', 1);
+        $this->lower($bad, 1, 3);
+        $good = $this->vendor();
+        VendorEntitlement::where('vendor_id', $good->id)->update(['ends_at' => now()->addDays(10)]);
+        $this->listing($good, 'Good-old', 30);
+        $this->listing($good, 'Good-new', 1);
+        $this->lower($good, 1, 3);
+        $this->crossBoundary();
+
+        // Make applying throw for ONE business only.
+        $badId = $bad->id;
+        $this->app->bind(PlanTransitionService::class, fn ($app) => new class($app->make(EntitlementService::class), $app->make(AuditLogger::class), $badId) extends PlanTransitionService {
+            public function __construct(EntitlementService $e, AuditLogger $a, private int $failFor)
+            {
+                parent::__construct($e, $a);
+            }
+
+            public function applyDueFor(Vendor $vendor): array
+            {
+                if ($vendor->id === $this->failFor) {
+                    throw new \RuntimeException('induced failure');
+                }
+
+                return parent::applyDueFor($vendor);
+            }
+        });
+
+        $this->assertSame(['Good-old'], $this->publicTitles());            // the healthy business is applied; the failing one serves nothing
     }
 }

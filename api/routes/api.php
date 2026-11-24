@@ -161,7 +161,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['marketplace.enabled', 'throttle:300,1'])->post('/marketplace/billing/webhooks/sandbox', [BillingWebhookController::class, 'sandbox']);
 
     // Staff (slice 2). Separate permissions: moderation, support (read-only), billing, super-admin.
-    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:240,1'])->prefix('admin/marketplace')->group(function () {
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:240,1'])->prefix('admin/marketplace')->group(function () {
         Route::middleware('permission:marketplace.vendors.view')->group(function () {
             Route::get('/vendors', [VendorReviewController::class, 'index']);
             Route::get('/vendors/{vendor}', [VendorReviewController::class, 'show']);
@@ -213,7 +213,7 @@ Route::prefix('v1')->group(function () {
         Route::middleware('permission:marketplace.billing.grant')->post('/vendors/{vendor}/entitlements', [EntitlementController::class, 'store']);
     });
 
-    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'permission:marketplace.categories.manage'])->prefix('admin/marketplace')->group(function () {
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'permission:marketplace.categories.manage'])->prefix('admin/marketplace')->group(function () {
         Route::get('/categories', [AdminCatalogCategoryController::class, 'index']);
         Route::post('/categories', [AdminCatalogCategoryController::class, 'store']);
         Route::put('/categories/{category}', [AdminCatalogCategoryController::class, 'update']);

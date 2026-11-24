@@ -12,6 +12,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Notifications\NotificationDispatcher;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -210,8 +211,14 @@ class PlanTransitionService
         }
         $paused = 0;
         foreach (Vendor::whereIn('id', $ids)->get() as $vendor) {
-            $r = $this->applyDueFor($vendor);
-            $paused += count($r['listings']) + count($r['banners']);
+            try {
+                $r = $this->applyDueFor($vendor);
+                $paused += count($r['listings']) + count($r['banners']);
+            } catch (\Throwable $e) {
+                // One business failing must not stop the others. Its window stays unapplied, and Vendor::publiclyActive() keeps
+                // that business off the public site until it is (fail closed: never serve items above a limit that has begun).
+                Log::error("plan transition failed for vendor {$vendor->id}: ".$e->getMessage());
+            }
         }
 
         return $paused;

@@ -86,10 +86,15 @@ class Vendor extends Model
         return $this->status === self::SUSPENDED;
     }
 
-    /** Vendors whose published content may be shown: verified AND inside an active entitlement window. */
+    /**
+     * Vendors whose published content may be shown: verified AND inside an active entitlement window whose limits have been APPLIED.
+     * A window that has started but not been applied yet (PlanTransitionService stamps transition_applied_at) may be a downgrade whose
+     * excess items are still marked live, so such a business is not public until its window is applied. Public reads apply due windows
+     * first, so this only bites when applying failed: then the business fails CLOSED instead of serving items above its limits.
+     */
     public function scopePubliclyActive(Builder $query): Builder
     {
         return $query->where('status', self::VERIFIED)
-            ->whereHas('entitlements', fn (Builder $e) => $e->active());
+            ->whereHas('entitlements', fn (Builder $e) => $e->active()->whereNotNull('transition_applied_at'));
     }
 }
