@@ -195,6 +195,29 @@ class PlanTransitionService
     }
 
     /**
+     * Apply every due window, for every business. Called on the PUBLIC read paths so a lower-limit window is in force the moment it
+     * starts even when the scheduler is idle and the vendor never opens the dashboard. Same code, same selection and fallback as
+     * the scheduled command and the vendor portal, and idempotent: a window is applied once, so whichever caller gets there first
+     * decides and the others find it already stamped.
+     *
+     * @return int number of items paused by this call
+     */
+    public function applyAllDue(): int
+    {
+        $ids = $this->dueVendorIds();
+        if (! $ids) {
+            return 0;
+        }
+        $paused = 0;
+        foreach (Vendor::whereIn('id', $ids)->get() as $vendor) {
+            $r = $this->applyDueFor($vendor);
+            $paused += count($r['listings']) + count($r['banners']);
+        }
+
+        return $paused;
+    }
+
+    /**
      * Apply the limits of the window that is running NOW, once. Safe to call from anywhere and concurrently: the vendor row
      * is locked and the window is stamped inside the same transaction.
      *

@@ -18,7 +18,10 @@ New sandbox plan **Vendor Lite** (`vendor_lite_30d`: 2 services, 0 banners, ₹4
 
 `PlanTransitionService::applyDueFor()` runs when a started window has not been applied (`vendor_entitlements.transition_applied_at`):
 - on every vendor portal request (`vendor.member` middleware) and before every quota-checked action (`QuotaGuard`), so it cannot be skipped by a stale page;
-- from the scheduled command `marketplace:plans:apply-transitions` (every minute) so the public site is correct even if nobody opens the portal. **Like every Laravel schedule it only runs where `schedule:run` is invoked.**
+- **on the public marketplace reads** (`marketplace.transitions` middleware: categories, listings, listing detail, banners and their images, protected contact, reporting), so a lower-limit window is in force for visitors the moment it starts even when the scheduler is idle and the vendor never opens the portal. One indexed existence query when nothing is due; a failure is logged and never breaks the page;
+- from the scheduled command `marketplace:plans:apply-transitions` (every minute). Like every Laravel schedule it only runs where `schedule:run` is invoked, which is why it is no longer the only trigger.
+
+All three call the same `applyDueFor()` with the same selection and fallback, and a window is stamped when applied, so whichever caller gets there first decides and the others change nothing.
 
 It locks the vendor, keeps the vendor's selection (trimmed to the limit) and fills any free slot with the **fallback: oldest approved first** (listings by `published_at`, banners by the new `approved_at`, which revisions never change; the **lower id breaks ties**), and pauses the rest. Pending and draft items are untouched; a waiting revision of something that gets paused is closed. Windows with equal or higher limits pause nothing. The run is audited (ids only) and the members are notified.
 

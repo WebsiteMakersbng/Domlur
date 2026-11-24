@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'vendor.member' => \App\Http\Middleware\EnsureVendorMember::class,
             'permission' => \App\Http\Middleware\EnsurePermission::class,
             'marketplace.enabled' => \App\Http\Middleware\EnsureMarketplaceEnabled::class,
+            'marketplace.transitions' => \App\Http\Middleware\ApplyDuePlanTransitions::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

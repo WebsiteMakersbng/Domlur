@@ -85,7 +85,7 @@ Route::prefix('v1')->group(function () {
     // Directory marketplace (slice 1: catalog). Entirely behind MARKETPLACE_ENABLED —
     // when off, every route below answers 404 and the property product is untouched.
     // Public reads expose an explicit allowlist only and no contact data (see CatalogPresenter).
-    Route::middleware(['marketplace.enabled', 'throttle:120,1'])->prefix('marketplace')->group(function () {
+    Route::middleware(['marketplace.enabled', 'marketplace.transitions', 'throttle:120,1'])->prefix('marketplace')->group(function () {
         Route::get('/categories', [CatalogCategoryController::class, 'index']);
         Route::get('/categories/{slug}', [CatalogCategoryController::class, 'show']);
         Route::get('/listings', [CatalogListingController::class, 'index']);
@@ -96,13 +96,13 @@ Route::prefix('v1')->group(function () {
     });
 
     // Protected contact reveal (slice 4). Signed in + active customer pass + eligible listing on EVERY request; no caching.
-    Route::middleware(['auth:sanctum', 'marketplace.enabled'])->prefix('marketplace/listings/{slug}')->group(function () {
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions'])->prefix('marketplace/listings/{slug}')->group(function () {
         Route::post('/reveal-contact', [ContactRevealController::class, 'reveal'])->middleware('throttle:30,1');
         Route::get('/contact', [ContactRevealController::class, 'show'])->middleware('throttle:60,1');
     });
 
     // Report this listing (slice 6). Signed in; throttled; one open report per person per listing.
-    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:10,1'])->post('/marketplace/listings/{slug}/report', [ListingReportController::class, 'store']);
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:10,1'])->post('/marketplace/listings/{slug}/report', [ListingReportController::class, 'store']);
 
     // Vendor portal (slice 2). Every {vendor} route is resolved from the caller's own memberships
     // (EnsureVendorMember): someone else's business, listing or banner is a 404.
