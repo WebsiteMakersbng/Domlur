@@ -6,12 +6,21 @@ import { AuthedImage } from '@/components/AuthedImage';
 import { BTN_DANGER, BTN_GHOST, BTN_ORANGE, BTN_PRIMARY, Card, Field, FlagList, INPUT, Notice, StatusBadge } from '@/components/marketplace/ui';
 import { errText, fmtDate } from '@/lib/marketplaceFormat';
 import { EmptyState, ErrorState, SkeletonGrid } from '@/components/directory/states';
+import type { VendorBanner } from '@/types/marketplace';
 
 const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-function NewBanner({ vendorId, onDone, onCancel }: { vendorId: number; onDone: () => void; onCancel: () => void }) {
+/**
+ * Create a banner, or edit one. Editing a LIVE banner never changes what is running: the change is sent for review and the
+ * approved version keeps showing until staff approve it. A rejected edit reopens with the values that were sent, so it can be
+ * corrected and resubmitted.
+ */
+function BannerForm({ vendorId, banner, onDone, onCancel }: { vendorId: number; banner?: VendorBanner; onDone: (live: boolean) => void; onCancel: () => void }) {
   const qc = useQueryClient();
+  const live = banner?.status === 'approved';
+  const src = banner ? (banner.revision ?? banner) : null;
   const [f, setF] = useState(() => {
+    if (src) return { title: src.title, alt_text: src.alt_text, target_url: src.target_url, starts_at: toLocalInput(new Date(src.starts_at)), ends_at: toLocalInput(new Date(src.ends_at)) };
     const start = new Date(Date.now() + 86_400_000);
     return { title: '', alt_text: '', target_url: 'https://', starts_at: toLocalInput(start), ends_at: toLocalInput(new Date(start.getTime() + 14 * 86_400_000)) };
   });
@@ -28,15 +37,17 @@ function NewBanner({ vendorId, onDone, onCancel }: { vendorId: number; onDone: (
       form.append('starts_at', new Date(f.starts_at).toISOString());
       form.append('ends_at', new Date(f.ends_at).toISOString());
       if (file) form.append('image', file);
-      return vendorApi.createBanner(vendorId, form);
+      return banner ? vendorApi.updateBanner(vendorId, banner.id, form) : vendorApi.createBanner(vendorId, form);
     },
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['vendor'] }); onDone(); },
+    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['vendor'] }); onDone(live); },
     onError: (e) => setError(errText(e)),
   });
 
   return (
-    <Card title="New banner">
+    <Card title={banner ? 'Edit banner' : 'New banner'}>
       <form onSubmit={(e) => { e.preventDefault(); setError(null); save.mutate(); }} className="space-y-4">
+        {live && <Notice tone="navy" title="Your live banner keeps running">Changes are reviewed first. Visitors keep seeing the approved version until the new one is approved.</Notice>}
+        {banner?.revision?.status === 'rejected' && <Notice tone="red" title="Your last change was not approved">{banner.revision.review_reason} Fix it below and send it again.</Notice>}
         {error && <Notice tone="red">{error}</Notice>}
         <Field label="Title" htmlFor="nb-title"><input id="nb-title" required minLength={3} maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={INPUT} /></Field>
         <Field label="Image description (alt text)" htmlFor="nb-alt" hint="Describe the banner for people who cannot see it. At least 5 characters."><input id="nb-alt" required minLength={5} maxLength={200} value={f.alt_text} onChange={(e) => setF({ ...f, alt_text: e.target.value })} className={INPUT} /></Field>
@@ -45,13 +56,13 @@ function NewBanner({ vendorId, onDone, onCancel }: { vendorId: number; onDone: (
           <Field label="Starts" htmlFor="nb-start"><input id="nb-start" type="datetime-local" required value={f.starts_at} onChange={(e) => setF({ ...f, starts_at: e.target.value })} className={INPUT} /></Field>
           <Field label="Ends" htmlFor="nb-end" hint="At most 90 days."><input id="nb-end" type="datetime-local" required value={f.ends_at} onChange={(e) => setF({ ...f, ends_at: e.target.value })} className={INPUT} /></Field>
         </div>
-        <Field label="Image" htmlFor="nb-img" hint="JPG, PNG or WebP, up to 1 MB. A wide strip about 970×90 (width 5–12× the height).">
-          <input id="nb-img" type="file" required accept="image/jpeg,image/png,image/webp" className="block w-full text-sm"
+        <Field label={banner ? 'Replace the image (optional)' : 'Image'} htmlFor="nb-img" hint={`JPG, PNG or WebP, up to 1 MB. A wide strip about 970×90 (width 5–12× the height).${banner ? ' Leave empty to keep the current image.' : ''}`}>
+          <input id="nb-img" type="file" required={!banner} accept="image/jpeg,image/png,image/webp" className="block w-full text-sm"
             onChange={(e) => { const x = e.target.files?.[0] ?? null; setFile(x); setPreview(x ? URL.createObjectURL(x) : null); }} />
         </Field>
         {preview && <img src={preview} alt="Preview of the selected banner" className="max-h-24 w-full rounded-lg border border-brand-hairline object-contain" />}
         <div className="flex gap-2">
-          <button disabled={save.isPending} className={BTN_PRIMARY}>{save.isPending ? 'Uploading…' : 'Save draft'}</button>
+          <button disabled={save.isPending} className={BTN_PRIMARY}>{save.isPending ? 'Saving…' : live ? 'Send change for review' : banner?.status === 'rejected' ? 'Save changes' : banner ? 'Save changes' : 'Save draft'}</button>
           <button type="button" onClick={onCancel} className={BTN_GHOST}>Cancel</button>
         </div>
       </form>
@@ -64,17 +75,23 @@ export function VendorBanners() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ['vendor', vendor.id, 'banners'], queryFn: () => vendorApi.banners(vendor.id) });
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<VendorBanner | null>(null);
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
 
-  const act = useMutation<unknown, unknown, { kind: 'submit' | 'withdraw' | 'delete'; id: number }>({
+  const act = useMutation<unknown, unknown, { kind: 'submit' | 'withdraw' | 'delete' | 'withdraw-change'; id: number }>({
     mutationFn: ({ kind, id }) =>
-      kind === 'submit' ? vendorApi.submitBanner(vendor.id, id) : kind === 'withdraw' ? vendorApi.withdrawBanner(vendor.id, id) : vendorApi.deleteBanner(vendor.id, id),
+      kind === 'submit' ? vendorApi.submitBanner(vendor.id, id) : kind === 'withdraw' ? vendorApi.withdrawBanner(vendor.id, id)
+        : kind === 'withdraw-change' ? vendorApi.withdrawBannerRevision(vendor.id, id) : vendorApi.deleteBanner(vendor.id, id),
     onSuccess: async () => { setMsg(null); await qc.invalidateQueries({ queryKey: ['vendor'] }); },
     onError: (e) => setMsg({ tone: 'red', text: errText(e) }),
   });
   const suspended = vendor.status === 'suspended';
 
-  if (creating) return <NewBanner vendorId={vendor.id} onDone={() => { setCreating(false); setMsg({ tone: 'green', text: 'Banner draft saved. Submit it for review when ready.' }); }} onCancel={() => setCreating(false)} />;
+  if (creating) return <BannerForm vendorId={vendor.id} onDone={() => { setCreating(false); setMsg({ tone: 'green', text: 'Banner draft saved. Submit it for review when ready.' }); }} onCancel={() => setCreating(false)} />;
+  if (editing) {
+    return <BannerForm vendorId={vendor.id} banner={editing} onCancel={() => setEditing(null)}
+      onDone={(wasLive) => { setEditing(null); setMsg({ tone: 'green', text: wasLive ? 'Your change is waiting for review. Your live banner is unchanged until it is approved.' : 'Banner saved.' }); }} />;
+  }
 
   return (
     <div className="space-y-4">
@@ -97,7 +114,22 @@ export function VendorBanners() {
               </div>
               {b.review_reason && (b.status === 'rejected' || b.status === 'stopped') && <p className="mt-2 text-sm text-brand-danger"><span className="font-bold">Reviewer:</span> {b.review_reason}</p>}
               <FlagList flags={b.flags} />
+              {b.revision?.status === 'pending' && (
+                <div className="mt-3 rounded-lg border border-brand-hairline bg-brand-canvas p-3">
+                  <p className="text-sm font-bold text-brand-ink">Change waiting for review</p>
+                  <p className="text-xs text-brand-muted">Your live banner is unchanged until this is approved. New version: “{b.revision.title}”, {fmtDate(b.revision.starts_at)} → {fmtDate(b.revision.ends_at)}.</p>
+                  <AuthedImage path={b.revision.image_url} alt={b.revision.alt_text} className="mt-2 h-16 w-full rounded-lg border border-brand-hairline object-contain" />
+                  <FlagList flags={b.revision.flags} />
+                </div>
+              )}
+              {b.revision?.status === 'rejected' && (
+                <div className="mt-3"><Notice tone="red" title="Your last change was not approved"><span data-testid="revision-reason">{b.revision.review_reason}</span> Your live banner is unchanged. Edit it to correct and send it again.</Notice></div>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
+                {(b.status === 'draft' || b.status === 'rejected' || b.status === 'approved') && (
+                  <button onClick={() => { setMsg(null); setEditing(b); }} disabled={suspended || act.isPending} className={BTN_GHOST}>{b.revision?.status === 'rejected' ? 'Correct and resubmit' : 'Edit'}</button>
+                )}
+                {b.revision?.status === 'pending' && <button onClick={() => act.mutate({ kind: 'withdraw-change', id: b.id })} disabled={suspended || act.isPending} className={BTN_GHOST}>Withdraw change</button>}
                 {b.status === 'draft' && <button onClick={() => act.mutate({ kind: 'submit', id: b.id })} disabled={suspended || act.isPending} className={BTN_PRIMARY}>Submit for review</button>}
                 {(b.status === 'draft' || b.status === 'rejected') && <button onClick={() => act.mutate({ kind: 'delete', id: b.id })} disabled={act.isPending} className={BTN_DANGER}>Delete</button>}
                 {(b.status === 'pending' || b.status === 'approved') && <button onClick={() => act.mutate({ kind: 'withdraw', id: b.id })} disabled={act.isPending} className={BTN_GHOST}>{b.status === 'pending' ? 'Withdraw' : 'End campaign'}</button>}

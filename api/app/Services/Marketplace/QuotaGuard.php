@@ -17,6 +17,18 @@ class QuotaGuard
     {
     }
 
+    /** The same standing checks as withSlot() without taking a slot: for editing something that already holds one. */
+    public function requireActive(Vendor $vendor): void
+    {
+        $fresh = Vendor::whereKey($vendor->id)->firstOrFail();
+        if (! $fresh->isVerified()) {
+            throw new QuotaException('vendor_not_verified', 'This business must be verified first.', 403);
+        }
+        if ($this->entitlements->state($fresh) !== 'active') {
+            throw new QuotaException('no_active_plan', 'This business has no active plan.', 402);
+        }
+    }
+
     /**
      * @param  'listings'|'banners'  $kind
      * @return mixed the callback's result

@@ -82,6 +82,15 @@ class VendorPresenter
         if ($withFlags) {
             $out['flags'] = ContactLeakDetector::scan($b->title, $b->alt_text);
         }
+        // A staged edit of a live banner (pending) or one staff sent back (rejected, with the reason).
+        if ($b->relationLoaded('latestRevision') && ($r = $b->latestRevision) && in_array($r->status, ['pending', 'rejected'], true)) {
+            $out['revision'] = [
+                'id' => $r->id, 'status' => $r->status, 'title' => $r->title, 'alt_text' => $r->alt_text, 'target_url' => $r->target_url,
+                'starts_at' => $r->starts_at?->toIso8601String(), 'ends_at' => $r->ends_at?->toIso8601String(),
+                'review_reason' => $r->review_reason, 'submitted_at' => $r->submitted_at?->toIso8601String(),
+                'image_url' => $r->image_path ? preg_replace('#/image$#', '/revision/image', $imageRoute) : $imageRoute,
+            ] + ($withFlags ? ['flags' => ContactLeakDetector::scan($r->title, $r->alt_text)] : []);
+        }
 
         return $out;
     }

@@ -41,5 +41,7 @@ export const marketplaceAdminApi = {
   bannerQueue: (status = 'pending') => api.get<BannerQueueItem[]>(`${A}/banners/queue`, { status }),
   approveBanner: (id: number) => api.post(`${A}/banners/${id}/approve`),
   rejectBanner: (id: number, reason: string) => api.post(`${A}/banners/${id}/reject`, { reason }),
+  approveBannerRevision: (id: number) => api.post(`${A}/banner-revisions/${id}/approve`),
+  rejectBannerRevision: (id: number, reason: string) => api.post(`${A}/banner-revisions/${id}/reject`, { reason }),
   stopBanner: (id: number, reason: string) => api.post(`${A}/banners/${id}/stop`, { reason }),
 };

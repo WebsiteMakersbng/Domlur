@@ -135,6 +135,22 @@ export interface VendorBanner {
   submitted_at: string | null;
   image_url: string;
   flags?: string[];
+  /** A staged edit of a live banner (pending) or one staff sent back (rejected, with review_reason). */
+  revision?: BannerRevision;
+}
+
+export interface BannerRevision {
+  id: number;
+  status: 'pending' | 'rejected';
+  title: string;
+  alt_text: string;
+  target_url: string;
+  starts_at: string;
+  ends_at: string;
+  review_reason: string | null;
+  submitted_at: string | null;
+  image_url: string;
+  flags?: string[];
 }
 
 export interface CategoryField extends CatalogFilter {
@@ -182,6 +198,10 @@ export interface QueueItem {
 }
 
 export interface BannerQueueItem extends VendorBanner {
+  /** 'revision' = an edit to a LIVE banner: id is the revision's id and `current` is what is live now. */
+  kind: 'banner' | 'revision';
+  banner_id?: number;
+  current?: { title: string; alt_text: string; target_url: string; starts_at: string; ends_at: string; image_url: string; replaces_artwork: boolean };
   vendor: { id: number; name: string; status: VendorStatus; plan_state: PlanState } | null;
   age_hours: number | null;
   slot_conflicts: number[];

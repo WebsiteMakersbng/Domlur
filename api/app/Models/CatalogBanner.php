@@ -35,4 +35,22 @@ class CatalogBanner extends Model
     {
         return $this->belongsTo(Vendor::class);
     }
+
+    public function revisions()
+    {
+        return $this->hasMany(CatalogBannerRevision::class, 'banner_id');
+    }
+
+    /** The newest revision, whatever its state (the vendor UI shows it while it is pending or rejected). */
+    public function latestRevision()
+    {
+        return $this->hasOne(CatalogBannerRevision::class, 'banner_id')->latestOfMany();
+    }
+
+    /** Other APPROVED banners in the placement whose schedule overlaps [starts, ends). The one-banner-per-placement rule. */
+    public static function placementConflicts(string $placement, $starts, $ends, int $excludeBannerId)
+    {
+        return static::where('placement', $placement)->where('status', 'approved')->where('id', '!=', $excludeBannerId)
+            ->where('starts_at', '<', $ends)->where('ends_at', '>', $starts)->get(['id']);
+    }
 }

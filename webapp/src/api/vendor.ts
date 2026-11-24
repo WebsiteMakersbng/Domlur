@@ -41,6 +41,8 @@ export const vendorApi = {
 
   banners: (id: number) => api.get<VendorBanner[]>(`${base(id)}/banners`),
   createBanner: (id: number, form: FormData) => api.post<VendorBanner>(`${base(id)}/banners`, form),
+  updateBanner: (id: number, bannerId: number, form: FormData) => api.post<VendorBanner>(`${base(id)}/banners/${bannerId}`, form),
+  withdrawBannerRevision: (id: number, bannerId: number) => api.post<VendorBanner>(`${base(id)}/banners/${bannerId}/revision/withdraw`),
   submitBanner: (id: number, bannerId: number) => api.post<VendorBanner>(`${base(id)}/banners/${bannerId}/submit`),
   withdrawBanner: (id: number, bannerId: number) => api.post<VendorBanner>(`${base(id)}/banners/${bannerId}/withdraw`),
   deleteBanner: (id: number, bannerId: number) => api.delete<{ deleted: boolean }>(`${base(id)}/banners/${bannerId}`),

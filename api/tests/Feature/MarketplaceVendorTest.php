@@ -888,15 +888,20 @@ class MarketplaceVendorTest extends ApiTestCase
         $this->actingAs($b)->get("/api/v1/vendor/businesses/{$va->id}/banners/{$ban->id}/image")->assertNotFound();
     }
 
-    public function test_a_vendor_cannot_edit_or_delete_a_live_banner(): void
+    public function test_a_live_banner_is_never_changed_in_place_or_deleted_by_the_vendor(): void
     {
         $o = $this->makeUser(['user']);
         $v = $this->vendor($o);
         $live = $this->banner($v, 'approved');
 
-        $this->actingAs($o)->post("/api/v1/vendor/businesses/{$v->id}/banners/{$live->id}", ['title' => 'Changed after approval'], ['Accept' => 'application/json'])->assertStatus(409);
+        // Since slice 8 an edit is staged as a revision (see MarketplaceBannerEditTest); the live banner itself does not change.
+        $this->actingAs($o)->post("/api/v1/vendor/businesses/{$v->id}/banners/{$live->id}", ['title' => 'Changed after approval'], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.revision_pending', true);
         $this->actingAs($o)->deleteJson("/api/v1/vendor/businesses/{$v->id}/banners/{$live->id}")->assertStatus(409);
         $this->assertSame('Sale', $live->fresh()->title);
+
+        // A banner that has ended or is waiting for first review is still locked.
+        $stopped = $this->banner($v, 'stopped');
+        $this->actingAs($o)->post("/api/v1/vendor/businesses/{$v->id}/banners/{$stopped->id}", ['title' => 'Nope here'], ['Accept' => 'application/json'])->assertStatus(409);
     }
 
     // ---- misc --------------------------------------------------------------

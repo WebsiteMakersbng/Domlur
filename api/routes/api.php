@@ -136,6 +136,8 @@ Route::prefix('v1')->group(function () {
             Route::delete('/banners/{banner}', [VendorBannerController::class, 'destroy']);
             Route::post('/banners/{banner}/submit', [VendorBannerController::class, 'submit']);
             Route::post('/banners/{banner}/withdraw', [VendorBannerController::class, 'withdraw']);
+            Route::post('/banners/{banner}/revision/withdraw', [VendorBannerController::class, 'withdrawRevision']);
+            Route::get('/banners/{banner}/revision/image', [VendorBannerController::class, 'revisionImage']);
             Route::get('/banners/{banner}/image', [VendorBannerController::class, 'image']);
         });
     });
@@ -181,6 +183,9 @@ Route::prefix('v1')->group(function () {
             Route::get('/banners/{banner}/image', [BannerReviewController::class, 'image']);
             Route::post('/banners/{banner}/approve', [BannerReviewController::class, 'approve']);
             Route::post('/banners/{banner}/reject', [BannerReviewController::class, 'reject']);
+            Route::get('/banner-revisions/{revision}/image', [BannerReviewController::class, 'revisionImage']);
+            Route::post('/banner-revisions/{revision}/approve', [BannerReviewController::class, 'approveRevision']);
+            Route::post('/banner-revisions/{revision}/reject', [BannerReviewController::class, 'rejectRevision']);
         });
         Route::middleware('permission:marketplace.content.stop')->group(function () {
             Route::post('/listings/{listing}/stop', [ListingReviewController::class, 'stop']);
