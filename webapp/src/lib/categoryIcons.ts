@@ -1,5 +1,13 @@
 import {
+  Briefcase,
   Building2,
+  Car,
+  GraduationCap,
+  PawPrint,
+  Shirt,
+  Smartphone,
+  Sofa,
+  Sprout,
   Dumbbell,
   House,
   LayoutGrid,
@@ -21,6 +29,14 @@ const ICONS: Record<string, LucideIcon> = {
   'shopping-cart': ShoppingCart,
   scissors: Scissors,
   wrench: Wrench,
+  smartphone: Smartphone,
+  car: Car,
+  sofa: Sofa,
+  briefcase: Briefcase,
+  shirt: Shirt,
+  'paw-print': PawPrint,
+  sprout: Sprout,
+  'graduation-cap': GraduationCap,
 };
 
 export function categoryIcon(key: string | null | undefined): LucideIcon {

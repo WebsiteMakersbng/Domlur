@@ -187,16 +187,18 @@ class MarketplaceDemoSeeder extends Seeder
         $this->banner($vendors['renewed'], 'Demo Renewed Repairs — book a service today', 'approved', $now->copy()->subDay(), $now->copy()->addDays(20), [17, 88, 110], CatalogBanner::PLACEMENT_BROWSE_TOP);
     }
 
-    /** Draws a simple 970x90 strip with GD so the demo needs no binary asset in the repo. */
+    /** Draws a simple 950x190 (5:1, the banner frame's shape) card with GD so the demo needs no binary asset in the repo. */
     private function banner(Vendor $vendor, string $title, string $status, $starts, $ends, array $rgb, string $placement = CatalogBanner::PLACEMENT_HOME_TOP): void
     {
         // Title is unique per placement, otherwise the browse row would be skipped once the home row exists.
         if (CatalogBanner::where('vendor_id', $vendor->id)->where('title', $title)->exists() || ! function_exists('imagecreatetruecolor')) {
             return;
         }
-        $img = imagecreatetruecolor(970, 90);
+        $img = imagecreatetruecolor(950, 190);
         imagefill($img, 0, 0, imagecolorallocate($img, ...$rgb));
-        imagestring($img, 5, 24, 36, $title.'  |  fictional demo banner', imagecolorallocate($img, 255, 255, 255));
+        // GD's built-in font draws bytes, not UTF-8, so a dash would come out as "â€”". Draw plain ASCII.
+        $ascii = preg_replace('/[^\x20-\x7E]/', '', strtr($title, ['—' => '-', '–' => '-', '·' => '-']));
+        imagestring($img, 5, 40, 87, $ascii.'  |  fictional demo banner', imagecolorallocate($img, 255, 255, 255));
         ob_start();
         imagepng($img);
         $png = ob_get_clean();

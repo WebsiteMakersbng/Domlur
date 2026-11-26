@@ -1,60 +1,65 @@
 <?php
 
-use App\Http\Controllers\Api\V1\Admin\CouponController;
-use App\Http\Controllers\Api\V1\Admin\Marketplace\CategoryController as AdminCatalogCategoryController;
-use App\Http\Controllers\Api\V1\Marketplace\CategoryController as CatalogCategoryController;
-use App\Http\Controllers\Api\V1\Marketplace\ContactRevealController;
-use App\Http\Controllers\Api\V1\Marketplace\ListingReportController;
-use App\Http\Controllers\Api\V1\Admin\Marketplace\ReportReviewController;
-use App\Http\Controllers\Api\V1\Marketplace\ListingController as CatalogListingController;
-use App\Http\Controllers\Api\V1\Admin\ModerationController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
+use App\Http\Controllers\Api\V1\Admin\CouponController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\BannerReviewController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\BillingOrderController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\CategoryController as AdminCatalogCategoryController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\EntitlementController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\ListingReviewController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\PlanController as AdminPlanController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\ReportReviewController;
+use App\Http\Controllers\Api\V1\Admin\Marketplace\VendorReviewController;
+use App\Http\Controllers\Api\V1\Admin\ModerationController;
 use App\Http\Controllers\Api\V1\Admin\PmApplicationController;
 use App\Http\Controllers\Api\V1\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\Api\V1\Admin\ReviewModerationController;
 use App\Http\Controllers\Api\V1\Admin\TenantKycController;
 use App\Http\Controllers\Api\V1\AnnouncementController;
 use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\Api\V1\PasswordAuthController;
 use App\Http\Controllers\Api\V1\ConversationController;
 use App\Http\Controllers\Api\V1\DocumentController;
 use App\Http\Controllers\Api\V1\FavoriteController;
 use App\Http\Controllers\Api\V1\LeadController;
 use App\Http\Controllers\Api\V1\LeaseController;
 use App\Http\Controllers\Api\V1\ListingController;
+use App\Http\Controllers\Api\V1\ListingReportController as PropertyListingReportController;
 use App\Http\Controllers\Api\V1\ListingTenantController;
 use App\Http\Controllers\Api\V1\MaintenanceTicketController;
+use App\Http\Controllers\Api\V1\Marketplace\BannerController as PublicBannerController;
+use App\Http\Controllers\Api\V1\Marketplace\BillingController as MarketplaceBillingController;
+use App\Http\Controllers\Api\V1\Marketplace\BillingWebhookController;
+use App\Http\Controllers\Api\V1\Marketplace\CategoryController as CatalogCategoryController;
+use App\Http\Controllers\Api\V1\Marketplace\ContactRevealController;
+use App\Http\Controllers\Api\V1\Marketplace\ListingController as CatalogListingController;
+use App\Http\Controllers\Api\V1\Marketplace\ListingReportController;
+use App\Http\Controllers\Api\V1\Marketplace\EnquiryController as MarketplaceEnquiryController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotificationController;
-use App\Http\Controllers\Api\V1\PmApplicationSubmitController;
+use App\Http\Controllers\Api\V1\PasswordAuthController;
 use App\Http\Controllers\Api\V1\Pm\ReportController as PmReportController;
-use App\Http\Controllers\Api\V1\Pm\TenantKycController as PmTenantKycController;
 use App\Http\Controllers\Api\V1\Pm\ReviewModerationController as PmReviewModerationController;
+use App\Http\Controllers\Api\V1\Pm\TenantKycController as PmTenantKycController;
+use App\Http\Controllers\Api\V1\PmApplicationSubmitController;
 use App\Http\Controllers\Api\V1\PropertyApplicationController;
 use App\Http\Controllers\Api\V1\ReferenceController;
 use App\Http\Controllers\Api\V1\RentPaymentController;
 use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use App\Http\Controllers\Api\V1\TechnicianController;
-use App\Http\Controllers\Api\V1\VisitRequestController;
-use App\Http\Controllers\Api\V1\Admin\Marketplace\BannerReviewController;
-use App\Http\Controllers\Api\V1\Admin\Marketplace\EntitlementController;
-use App\Http\Controllers\Api\V1\Admin\Marketplace\ListingReviewController;
-use App\Http\Controllers\Api\V1\Admin\Marketplace\VendorReviewController;
-use App\Http\Controllers\Api\V1\Marketplace\BannerController as PublicBannerController;
-use App\Http\Controllers\Api\V1\Marketplace\BillingController as MarketplaceBillingController;
-use App\Http\Controllers\Api\V1\Marketplace\BillingWebhookController;
-use App\Http\Controllers\Api\V1\Vendor\BillingController as VendorBillingController;
-use App\Http\Controllers\Api\V1\Admin\Marketplace\BillingOrderController;
 use App\Http\Controllers\Api\V1\Vendor\BannerController as VendorBannerController;
+use App\Http\Controllers\Api\V1\Vendor\BillingController as VendorBillingController;
 use App\Http\Controllers\Api\V1\Vendor\BusinessController as VendorBusinessController;
+use App\Http\Controllers\Api\V1\Vendor\EnquiryController as VendorEnquiryController;
 use App\Http\Controllers\Api\V1\Vendor\ListingController as VendorListingController;
 use App\Http\Controllers\Api\V1\Vendor\PerformanceController as VendorPerformanceController;
 use App\Http\Controllers\Api\V1\Vendor\PlanTransitionController as VendorPlanTransitionController;
+use App\Http\Controllers\Api\V1\VisitRequestController;
+use App\Support\ApiResponse;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::get('/ping', fn () => \App\Support\ApiResponse::ok([
+    Route::get('/ping', fn () => ApiResponse::ok([
         'service' => 'FlatXHub API',
         'status' => 'up',
         'php' => PHP_VERSION,
@@ -81,18 +86,24 @@ Route::prefix('v1')->group(function () {
         Route::get('/me/tenant-profile/kyc-document', [MeController::class, 'tenantKycDocument']);
     });
 
-
     // Directory marketplace (slice 1: catalog). Entirely behind MARKETPLACE_ENABLED —
     // when off, every route below answers 404 and the property product is untouched.
     // Public reads expose an explicit allowlist only and no contact data (see CatalogPresenter).
-    Route::middleware(['marketplace.enabled', 'marketplace.transitions', 'throttle:120,1,marketplace-public'])->prefix('marketplace')->group(function () {
+    Route::middleware(['marketplace.enabled', 'marketplace.transitions', 'throttle:marketplace-public'])->prefix('marketplace')->group(function () {
         Route::get('/categories', [CatalogCategoryController::class, 'index']);
         Route::get('/categories/{slug}', [CatalogCategoryController::class, 'show']);
         Route::get('/listings', [CatalogListingController::class, 'index']);
+        Route::get('/featured', [CatalogListingController::class, 'featured']);
         Route::get('/listings/{slug}', [CatalogListingController::class, 'show']);
         Route::get('/banners', [PublicBannerController::class, 'index']);
-        Route::get('/banners/{id}/image', [PublicBannerController::class, 'image'])->whereNumber('id');
         Route::get('/report-reasons', [ListingReportController::class, 'reasons']);
+    });
+
+    // The pictures those pages show. Same visibility rules, separate rate limit.
+    Route::middleware(['marketplace.enabled', 'marketplace.transitions', 'throttle:marketplace-media'])->prefix('marketplace')->group(function () {
+        Route::get('/listings/{slug}/photo', [CatalogListingController::class, 'photo']);
+        Route::get('/listings/{slug}/video', [CatalogListingController::class, 'video']);
+        Route::get('/banners/{id}/image', [PublicBannerController::class, 'image'])->whereNumber('id');
     });
 
     // Protected contact reveal (slice 4). Signed in + active customer pass + eligible listing on EVERY request; no caching.
@@ -103,6 +114,10 @@ Route::prefix('v1')->group(function () {
 
     // Report this listing (slice 6). Signed in; throttled; one open report per person per listing.
     Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:10,1,marketplace-report'])->post('/marketplace/listings/{slug}/report', [ListingReportController::class, 'store']);
+
+    // Book a site visit / make an offer. Free for any signed-in customer; one open request of a kind per listing; no contact exchanged.
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'throttle:10,60,marketplace-enquiry'])->post('/marketplace/listings/{slug}/enquiries', [MarketplaceEnquiryController::class, 'store']);
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'throttle:60,1,marketplace-enquiries'])->get('/marketplace/enquiries', [MarketplaceEnquiryController::class, 'index']);
 
     // Vendor portal (slice 2). Every {vendor} route is resolved from the caller's own memberships
     // (EnsureVendorMember): someone else's business, listing or banner is a 404.
@@ -122,6 +137,9 @@ Route::prefix('v1')->group(function () {
             Route::put('/plan-transition/selection', [VendorPlanTransitionController::class, 'save']);
             Route::delete('/plan-transition/selection', [VendorPlanTransitionController::class, 'clear']);
 
+            Route::get('/enquiries', [VendorEnquiryController::class, 'index']);
+            Route::post('/enquiries/{enquiry}/respond', [VendorEnquiryController::class, 'respond']);
+
             Route::get('/billing', [VendorBillingController::class, 'show']);
             Route::post('/billing/orders', [VendorBillingController::class, 'createOrder']);
             Route::get('/billing/orders/{order}', [VendorBillingController::class, 'showOrder']);
@@ -129,10 +147,13 @@ Route::prefix('v1')->group(function () {
             Route::get('/listings', [VendorListingController::class, 'index']);
             Route::post('/listings', [VendorListingController::class, 'store']);
             Route::get('/listings/{listing}', [VendorListingController::class, 'show']);
+            Route::get('/listings/{listing}/photo', [VendorListingController::class, 'photo']);
+            Route::get('/listings/{listing}/video', [VendorListingController::class, 'video']);
             Route::put('/listings/{listing}', [VendorListingController::class, 'update']);
             Route::post('/listings/{listing}/submit', [VendorListingController::class, 'submit']);
             Route::post('/listings/{listing}/archive', [VendorListingController::class, 'archive']);
             Route::post('/listings/{listing}/restore', [VendorListingController::class, 'restore']);
+            Route::delete('/listings/{listing}', [VendorListingController::class, 'destroy']);
             Route::post('/listings/{listing}/resume', [VendorListingController::class, 'resume']);
 
             Route::get('/banners', [VendorBannerController::class, 'index']);
@@ -171,18 +192,28 @@ Route::prefix('v1')->group(function () {
             Route::post('/vendors/{vendor}/reject', [VendorReviewController::class, 'reject']);
             Route::post('/vendors/{vendor}/profile/approve', [VendorReviewController::class, 'approveProfile']);
             Route::post('/vendors/{vendor}/profile/reject', [VendorReviewController::class, 'rejectProfile']);
+            Route::put('/vendors/{vendor}', [VendorReviewController::class, 'update']);
         });
         Route::middleware('permission:marketplace.vendors.suspend')->group(function () {
             Route::get('/vendors/{vendor}/suspension-preview', [VendorReviewController::class, 'suspensionPreview']);
             Route::post('/vendors/{vendor}/suspend', [VendorReviewController::class, 'suspend']);
             Route::post('/vendors/{vendor}/reinstate', [VendorReviewController::class, 'reinstate']);
+            Route::delete('/vendors/{vendor}', [VendorReviewController::class, 'destroy']);
         });
 
         Route::middleware('permission:marketplace.content.review')->group(function () {
+            Route::get('/listings', [ListingReviewController::class, 'index']);
             Route::get('/listings/queue', [ListingReviewController::class, 'queue']);
             Route::get('/listings/{listing}', [ListingReviewController::class, 'show']);
+            Route::get('/listings/{listing}/photo', [ListingReviewController::class, 'photo']);
+            Route::get('/listing-revisions/{revision}/photo', [ListingReviewController::class, 'revisionPhoto']);
+            Route::get('/listings/{listing}/video', [ListingReviewController::class, 'video']);
+            Route::get('/listing-revisions/{revision}/video', [ListingReviewController::class, 'revisionVideo']);
             Route::post('/listings/{listing}/approve', [ListingReviewController::class, 'approve']);
             Route::post('/listings/{listing}/reject', [ListingReviewController::class, 'reject']);
+            Route::post('/listings/{listing}/request-changes', [ListingReviewController::class, 'requestChanges']);
+            Route::post('/listings/{listing}/publish', [ListingReviewController::class, 'publish']);
+            Route::put('/listings/{listing}', [ListingReviewController::class, 'update']);
             Route::post('/listing-revisions/{revision}/approve', [ListingReviewController::class, 'approveRevision']);
             Route::post('/listing-revisions/{revision}/reject', [ListingReviewController::class, 'rejectRevision']);
 
@@ -196,6 +227,7 @@ Route::prefix('v1')->group(function () {
         });
         Route::middleware('permission:marketplace.content.stop')->group(function () {
             Route::post('/listings/{listing}/stop', [ListingReviewController::class, 'stop']);
+            Route::delete('/listings/{listing}', [ListingReviewController::class, 'destroy']);
             Route::post('/banners/{banner}/stop', [BannerReviewController::class, 'stop']);
         });
 
@@ -211,6 +243,7 @@ Route::prefix('v1')->group(function () {
         });
         Route::middleware('permission:marketplace.billing.view')->get('/vendors/{vendor}/entitlements', [EntitlementController::class, 'index']);
         Route::middleware('permission:marketplace.billing.grant')->post('/vendors/{vendor}/entitlements', [EntitlementController::class, 'store']);
+        Route::middleware('permission:marketplace.billing.grant')->post('/vendors/{vendor}/entitlements/{entitlement}/revoke', [EntitlementController::class, 'revoke']);
     });
 
     Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'permission:marketplace.categories.manage'])->prefix('admin/marketplace')->group(function () {
@@ -224,6 +257,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/fields/{field}/archive', [AdminCatalogCategoryController::class, 'archiveField']);
     });
 
+    Route::middleware(['auth:sanctum', 'marketplace.enabled', 'marketplace.transitions', 'permission:marketplace.plans.manage'])->prefix('admin/marketplace')->group(function () {
+        Route::get('/plans', [AdminPlanController::class, 'index']);
+        Route::post('/plans', [AdminPlanController::class, 'store']);
+        Route::put('/plans/{plan}', [AdminPlanController::class, 'update']);
+        Route::delete('/plans/{plan}', [AdminPlanController::class, 'destroy']);
+    });
+
     Route::get('/cities', [ReferenceController::class, 'cities']);
     Route::get('/localities', [ReferenceController::class, 'localities']);
     Route::get('/amenities', [ReferenceController::class, 'amenities']);
@@ -233,6 +273,10 @@ Route::prefix('v1')->group(function () {
     // Browsing and full detail are public by design — see ListingController.
     Route::get('/listings', [ListingController::class, 'index']);
     Route::get('/listings/{listing}', [ListingController::class, 'show']);
+    Route::get('/listings/{listing}/photos/{photo}', [ListingController::class, 'showPhoto'])
+        ->scopeBindings()->name('listings.photos.show');
+    Route::get('/listing-report-reasons', [PropertyListingReportController::class, 'reasons']);
+    Route::middleware(['auth:sanctum', 'throttle:10,1'])->post('/listings/{listing}/report', [PropertyListingReportController::class, 'store']);
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/listings', [ListingController::class, 'store']);
@@ -362,6 +406,9 @@ Route::prefix('v1')->group(function () {
         Route::put('/pm-applications/{pmApplication}/review', [PmApplicationController::class, 'review']);
 
         Route::get('/reviews/pending', [ReviewModerationController::class, 'index']);
+
+        Route::get('/listing-reports', [PropertyListingReportController::class, 'index']);
+        Route::post('/listing-reports/{report}', [PropertyListingReportController::class, 'handle']);
 
         Route::get('/audit-log', [AuditLogController::class, 'index']);
 

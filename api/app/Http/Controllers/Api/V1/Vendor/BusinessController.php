@@ -9,6 +9,7 @@ use App\Models\Locality;
 use App\Models\Vendor;
 use App\Services\Audit\AuditLogger;
 use App\Services\Marketplace\EntitlementService;
+use App\Services\Notifications\NotificationDispatcher;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,9 +22,7 @@ class BusinessController extends Controller
 
     private const MAX_BUSINESSES_PER_USER = 3;
 
-    public function __construct(private EntitlementService $entitlements, private AuditLogger $audit)
-    {
-    }
+    public function __construct(private EntitlementService $entitlements, private AuditLogger $audit) {}
 
     /** Only the businesses this user belongs to. */
     public function index(Request $request)
@@ -104,36 +103,47 @@ class BusinessController extends Controller
             $vendorFields['city_id'] = Locality::findOrFail($vendorFields['locality_id'])->city_id;
         }
 
+        // Check the resulting contact BEFORE writing anything, so a refused edit leaves the profile untouched.
+        $current = $vendor->contact;
+        $phone = array_key_exists('phone', $contactFields) ? $contactFields['phone'] : $current?->phone;
+        $email = array_key_exists('email', $contactFields) ? $contactFields['email'] : $current?->email;
+        if (! $phone && ! $email) {
+            return $this->fieldError('phone', 'A phone number or an email is required.');
+        }
+
         // The business name and description are public text. Once verified, a change to either is
-        // staged for staff review and the public keeps seeing the approved version.
+        // staged for staff review and the public keeps seeing the approved version. Sending the
+        // approved value again withdraws a staged change to that field.
         $staged = false;
+        $pendingUpdate = null;
         if ($vendor->isVerified()) {
-            $changes = [];
+            $pending = $vendor->pending_profile ?? [];
             foreach (['name', 'description'] as $field) {
-                if (array_key_exists($field, $vendorFields) && ($vendorFields[$field] ?? null) !== $vendor->{$field}) {
-                    $changes[$field] = $vendorFields[$field];
+                if (array_key_exists($field, $vendorFields)) {
+                    if (($vendorFields[$field] ?? null) !== $vendor->{$field}) {
+                        $pending[$field] = $vendorFields[$field];
+                    } else {
+                        unset($pending[$field]);
+                    }
                 }
                 unset($vendorFields[$field]);
             }
-            if ($changes) {
-                $vendor->update(['pending_profile' => array_merge($vendor->pending_profile ?? [], $changes), 'pending_profile_at' => now()]);
-                $staged = true;
+            if ($pending !== ($vendor->pending_profile ?? [])) {
+                $pendingUpdate = $pending
+                    ? ['pending_profile' => $pending, 'pending_profile_at' => now()]
+                    : ['pending_profile' => null, 'pending_profile_at' => null];
             }
+            $staged = (bool) $pending;
         }
 
-        DB::transaction(function () use ($vendor, $vendorFields, $contactFields) {
-            if ($vendorFields) {
-                $vendor->update($vendorFields);
+        DB::transaction(function () use ($vendor, $vendorFields, $contactFields, $pendingUpdate) {
+            if ($vendorFields || $pendingUpdate) {
+                $vendor->update($vendorFields + ($pendingUpdate ?? []));
             }
             if ($contactFields) {
                 $vendor->contact()->updateOrCreate(['vendor_id' => $vendor->id], $contactFields + ['consent_at' => $vendor->contact?->consent_at ?? now()]);
             }
         });
-
-        $c = $vendor->fresh('contact')->contact;
-        if (! $c || (! $c->phone && ! $c->email)) {
-            return $this->fieldError('phone', 'A phone number or an email is required.');
-        }
 
         $this->audit->log('marketplace.vendor_updated', $request->user(), $vendor, ['fields' => array_keys($data), 'staged' => $staged]);
 
@@ -158,6 +168,7 @@ class BusinessController extends Controller
 
         $vendor->update(['status' => Vendor::SUBMITTED, 'status_reason' => null, 'submitted_at' => now()]);
         $this->audit->log('marketplace.vendor_submitted', $request->user(), $vendor);
+        app(NotificationDispatcher::class)->notifyStaff('marketplace.vendors.review', 'New business to verify', "{$vendor->name} was submitted for verification.");
 
         return ApiResponse::ok($this->detail($vendor->fresh(['category', 'locality', 'contact'])), message: 'Submitted for verification.');
     }

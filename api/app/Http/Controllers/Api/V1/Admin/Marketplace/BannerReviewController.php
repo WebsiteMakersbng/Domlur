@@ -7,12 +7,13 @@ use App\Http\Resources\VendorPresenter;
 use App\Models\CatalogBanner;
 use App\Models\CatalogBannerRevision;
 use App\Services\Audit\AuditLogger;
+use App\Services\Marketplace\ContactLeakDetector;
 use App\Services\Marketplace\EntitlementService;
 use App\Services\Marketplace\QuotaException;
 use App\Services\Marketplace\QuotaGuard;
 use App\Support\ApiResponse;
-use Illuminate\Http\Request;
 use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,9 +23,7 @@ class BannerReviewController extends Controller
 {
     use Concerns;
 
-    public function __construct(private QuotaGuard $quota, private EntitlementService $entitlements, private AuditLogger $audit)
-    {
-    }
+    public function __construct(private QuotaGuard $quota, private EntitlementService $entitlements, private AuditLogger $audit) {}
 
     public function queue(Request $request)
     {
@@ -48,7 +47,7 @@ class BannerReviewController extends Controller
                     'starts_at' => $r->starts_at->toIso8601String(), 'ends_at' => $r->ends_at->toIso8601String(), 'status' => 'pending',
                     'review_reason' => null, 'submitted_at' => $r->submitted_at->toIso8601String(),
                     'image_url' => "/admin/marketplace/banner-revisions/{$r->id}/image",
-                    'flags' => \App\Services\Marketplace\ContactLeakDetector::scan($r->title, $r->alt_text),
+                    'flags' => ContactLeakDetector::scan($r->title, $r->alt_text),
                     'vendor' => $b->vendor ? ['id' => $b->vendor->id, 'name' => $b->vendor->name, 'status' => $b->vendor->status, 'plan_state' => $this->entitlements->state($b->vendor)] : null,
                     'age_hours' => $this->ageHours($r->submitted_at),
                     'slot_conflicts' => CatalogBanner::placementConflicts($b->placement, $r->starts_at, $r->ends_at, $b->id)->pluck('id'),

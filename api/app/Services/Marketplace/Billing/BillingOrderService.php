@@ -22,13 +22,27 @@ class BillingOrderService
     /** @param  string|null  $code  a specific active plan of this audience; null = the audience's default (its oldest active plan) */
     public function plan(string $audience, ?string $code = null): MarketplacePlan
     {
-        $q = MarketplacePlan::where('audience', $audience)->where('is_active', true);
-        $plan = $code !== null ? $q->where('code', $code)->first() : $q->orderBy('id')->first();
+        if ($code !== null) {
+            // A code the client named must be an ACTIVE plan of THIS audience; anything else is the caller's mistake.
+            $plan = MarketplacePlan::where('audience', $audience)->where('is_active', true)->where('code', $code)->first();
+            if (! $plan) {
+                throw new BillingException('invalid_plan', 'That plan is not available.', 422);
+            }
+
+            return $plan;
+        }
+        $plan = $this->defaultPlan($audience);
         if (! $plan) {
             throw new BillingException('plan_unavailable', 'No plan is available right now.', 503);
         }
 
         return $plan;
+    }
+
+    /** The audience's default plan (its oldest active one), or null when staff have switched every plan off. */
+    public function defaultPlan(string $audience): ?MarketplacePlan
+    {
+        return MarketplacePlan::where('audience', $audience)->where('is_active', true)->orderBy('id')->first();
     }
 
     /** @return array{0: MarketplaceOrder, 1: bool} the order and whether it was newly created */
@@ -55,7 +69,9 @@ class BillingOrderService
                     }
                 }
 
+                // Only an open order at the plan's CURRENT price is reused: after a price change the next checkout is a new order.
                 $open = MarketplaceOrder::where('user_id', $payer->id)->where('plan_id', $plan->id)->where('vendor_id', $vendor?->id)
+                    ->where('amount_paise', $plan->price_paise)->where('currency', $plan->currency)
                     ->whereIn('status', ['created', 'pending'])->where('created_at', '>', now()->subMinutes(self::REUSE_MINUTES))->latest('id')->first();
                 if ($open) {
                     return [$open, false];

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Admin\Marketplace;
 use App\Http\Controllers\Controller;
 use App\Models\Vendor;
 use App\Models\VendorEntitlement;
+use App\Services\Audit\AuditLogger;
 use App\Services\Marketplace\EntitlementService;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
@@ -18,9 +19,7 @@ class EntitlementController extends Controller
 {
     use Concerns;
 
-    public function __construct(private EntitlementService $entitlements)
-    {
-    }
+    public function __construct(private EntitlementService $entitlements, private AuditLogger $audit) {}
 
     public function index(Vendor $vendor)
     {
@@ -49,6 +48,29 @@ class EntitlementController extends Controller
         $e = $this->entitlements->grant($vendor, $request->user(), $data);
 
         return ApiResponse::ok(['entitlement' => $this->present($e->load('grantedBy:id,name')), 'plan' => $this->entitlements->summary($vendor)], message: 'Access granted.', status: 201);
+    }
+
+    /** Switch off a manual grant (billing.grant). Paid windows are left alone: ending them is a refund decision, not a toggle. */
+    public function revoke(Request $request, Vendor $vendor, VendorEntitlement $entitlement)
+    {
+        if ($entitlement->vendor_id !== $vendor->id) {
+            abort(404);
+        }
+        if ($r = $this->conflictOfInterest($request, $vendor)) {
+            return $r;
+        }
+        $reason = $this->reason($request);
+        if ($entitlement->source === 'purchase' || $entitlement->order_id) {
+            return $this->invalidState('Access bought through a paid order cannot be switched off here.');
+        }
+        if ($entitlement->status !== 'active') {
+            return $this->invalidState("This access window is already {$entitlement->status}.");
+        }
+        $entitlement->update(['status' => 'revoked', 'reason' => trim(($entitlement->reason ? $entitlement->reason.' | ' : '').'Revoked: '.$reason)]);
+        $this->audit->log('marketplace.entitlement_revoked', $request->user(), $vendor, ['entitlement_id' => $entitlement->id, 'reason' => $reason]);
+        $this->notifyMembers($vendor, 'Plan access ended', "Your plan access was switched off by staff: {$reason}");
+
+        return ApiResponse::ok(['entitlement' => $this->present($entitlement->load('grantedBy:id,name')), 'plan' => $this->entitlements->summary($vendor)], message: 'Access switched off.');
     }
 
     private function present(VendorEntitlement $e): array

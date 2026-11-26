@@ -295,6 +295,78 @@ class MarketplaceContactRevealTest extends ApiTestCase
         $this->actingAs($u)->getJson("/api/v1/marketplace/listings/{$l->slug}")->assertOk()->assertJsonMissingPath('data.contact');
     }
 
+    public function test_featured_banners_search_and_vendor_portal_lists_never_leak_the_contact(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $u = $this->makeUser(['user']);
+        $this->pass($u);
+        $l = $this->listing();
+        \Illuminate\Support\Facades\Storage::disk('local')->put("banners/{$l->vendor_id}/b.png", 'x');
+        \App\Models\CatalogBanner::create([
+            'vendor_id' => $l->vendor_id, 'title' => 'Sponsor banner', 'alt_text' => 'A sponsor banner', 'image_path' => "banners/{$l->vendor_id}/b.png",
+            'image_mime' => 'image/png', 'target_url' => 'https://shop.example.com/x', 'placement' => 'home_top',
+            'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(10), 'status' => 'approved', 'submitted_at' => now()->subDays(2),
+        ]);
+        $this->reveal($u, $l)->assertOk();
+
+        $urls = ['/api/v1/marketplace/featured', '/api/v1/marketplace/banners', '/api/v1/marketplace/banners?placement=home_top',
+            '/api/v1/marketplace/listings?q=Reveal', '/api/v1/marketplace/listings?category=pg-rentals'];
+        foreach ($urls as $url) {
+            // Signed out AND signed in with a pass that already unlocked it: only the reveal endpoint returns a contact.
+            foreach ([null, $u] as $who) {
+                $res = $who ? $this->actingAs($who)->getJson($url) : $this->getJson($url);
+                $body = $res->assertOk()->getContent();
+                $this->assertStringNotContainsString('9811122233', $body, $url);
+                $this->assertStringNotContainsString('private@biz.example', $body, $url);
+            }
+        }
+        $this->assertNotEmpty($this->getJson('/api/v1/marketplace/banners')->json('data'));
+
+        // The contact is not a search key either, so a search cannot be used to confirm a phone number or email.
+        $this->getJson('/api/v1/marketplace/listings?q=9811122233')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/marketplace/listings?q=private@biz.example')->assertOk()->assertJsonCount(0, 'data');
+
+        // A customer who is not a member of the business cannot read it through the vendor portal.
+        $this->actingAs($u)->getJson("/api/v1/vendor/businesses/{$l->vendor_id}")->assertNotFound();
+    }
+
+    public function test_a_pass_that_was_revoked_or_has_ended_reveals_nothing_even_by_direct_api_call(): void
+    {
+        $u = $this->makeUser(['user']);
+        $l = $this->listing();
+        $pass = $this->pass($u);
+        $this->reveal($u, $l)->assertOk();
+
+        $pass->update(['status' => 'revoked']);
+        $this->reveal($u, $l)->assertStatus(402)->assertJsonPath('error.code', 'plan_required');
+        $res = $this->actingAs($u)->getJson("/api/v1/marketplace/listings/{$l->slug}/contact")->assertStatus(402);
+        $this->assertStringNotContainsString('9811122233', $res->getContent());
+
+        $pass->update(['status' => 'active', 'ends_at' => now()->subMinute()]);
+        $this->reveal($u, $l)->assertStatus(402);
+        $this->actingAs($u)->getJson("/api/v1/marketplace/listings/{$l->slug}/contact")->assertStatus(402);
+        $this->assertSame('expired', $this->actingAs($u)->getJson('/api/v1/marketplace/billing/customer')->json('data.access.state'));
+    }
+
+    public function test_a_contact_typed_into_a_free_text_attribute_is_flagged_for_reviewers(): void
+    {
+        $v = $this->vendor();
+        $cat = CatalogCategory::where('slug', 'mobiles-electronics')->firstOrFail();
+        CatalogListing::create([
+            'vendor_id' => $v->id, 'category_id' => $cat->id, 'city_id' => $v->city_id, 'locality_id' => $v->locality_id,
+            'title' => 'Clean title', 'slug' => 'clean-'.uniqid(), 'summary' => 'Nothing here', 'description' => 'Nothing here either',
+            'attributes' => ['brand' => 'Call 98111 22233', 'price' => 15000000], 'status' => 'pending', 'submitted_at' => now()->subHour(),
+        ]);
+
+        $queue = $this->actingAs($this->makeUser(['moderator']))->getJson('/api/v1/admin/marketplace/listings/queue')->assertOk()->json('data');
+        $this->assertSame(['phone_number'], $queue[0]['flags']);
+
+        // Numbers (a price) are not flagged, and digits from separate fields never join into one fake number.
+        $this->assertSame([], \App\Services\Marketplace\ContactLeakDetector::scan('Clean', ['price' => 15000000]));
+        $this->assertSame([], \App\Services\Marketplace\ContactLeakDetector::scan('Room 1234', ['floor' => '5678']));
+        $this->assertSame(['email_address'], \App\Services\Marketplace\ContactLeakDetector::scan(null, ['brand' => 'me@biz.example']));
+    }
+
     public function test_the_flag_off_hides_the_reveal_routes(): void
     {
         $u = $this->makeUser(['user']);

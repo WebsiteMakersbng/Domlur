@@ -25,8 +25,9 @@ class PasswordAuthController extends Controller
 {
     public function register(Request $request)
     {
+        $this->normaliseEmail($request);
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:150'],
+            'name' => ['required', 'string', 'min:2', 'max:150'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'password' => ['required', 'confirmed', PasswordRule::min(8)->mixedCase()->numbers()],
         ]);
@@ -51,6 +52,7 @@ class PasswordAuthController extends Controller
 
     public function login(Request $request)
     {
+        $this->normaliseEmail($request);
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -78,6 +80,7 @@ class PasswordAuthController extends Controller
     /** Always the same response whether or not the email exists — no confirming which emails are registered. */
     public function forgotPassword(Request $request)
     {
+        $this->normaliseEmail($request);
         $request->validate(['email' => ['required', 'email']]);
 
         Password::sendResetLink($request->only('email'));
@@ -87,6 +90,7 @@ class PasswordAuthController extends Controller
 
     public function resetPassword(Request $request)
     {
+        $this->normaliseEmail($request);
         $data = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email'],
@@ -97,6 +101,8 @@ class PasswordAuthController extends Controller
             $data,
             function (User $user, string $password) {
                 $user->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->save();
+                // Sign out every existing session: a reset is often done because the old password leaked.
+                $user->tokens()->delete();
                 event(new PasswordReset($user));
             }
         );
@@ -106,5 +112,13 @@ class PasswordAuthController extends Controller
         }
 
         return ApiResponse::ok([], message: 'Password updated — you can log in now.');
+    }
+
+    /** Emails are stored lower-case, so "Vendor@Example.com" and "vendor@example.com" are one account on every database. */
+    private function normaliseEmail(Request $request): void
+    {
+        if (is_string($email = $request->input('email'))) {
+            $request->merge(['email' => Str::lower(trim($email))]);
+        }
     }
 }

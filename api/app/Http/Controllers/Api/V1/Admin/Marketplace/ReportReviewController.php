@@ -17,9 +17,7 @@ class ReportReviewController extends Controller
 {
     use Concerns;
 
-    public function __construct(private AuditLogger $audit)
-    {
-    }
+    public function __construct(private AuditLogger $audit) {}
 
     public function index(Request $request)
     {

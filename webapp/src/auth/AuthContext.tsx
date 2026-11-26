@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authApi } from '@/api/auth';
-import { isSignedIn, setToken } from '@/api/client';
+import { ApiException, isSignedIn, setToken } from '@/api/client';
 import type { User } from '@/types/models';
 
 interface AuthState {
@@ -28,8 +28,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await authApi.me();
       setUser(me);
-    } catch {
-      setToken(null);
+    } catch (err) {
+      // Only a rejected token ends the session. A network blip or a server error at page load must not sign the user out.
+      if (err instanceof ApiException && (err.status === 401 || err.status === 403)) {
+        setToken(null);
+      }
       setUser(null);
     } finally {
       setLoading(false);

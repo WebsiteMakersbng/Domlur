@@ -19,9 +19,7 @@ use Illuminate\Validation\Rule;
  */
 class CategoryController extends Controller
 {
-    public function __construct(private AuditLogger $audit)
-    {
-    }
+    public function __construct(private AuditLogger $audit) {}
 
     public function index(Request $request)
     {

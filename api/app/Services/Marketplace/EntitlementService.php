@@ -3,15 +3,15 @@
 namespace App\Services\Marketplace;
 
 use App\Models\CatalogBanner;
-use App\Models\CatalogListing;
+use App\Models\MarketplaceOrder;
+use App\Models\MarketplacePlan;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEntitlement;
-use App\Models\MarketplaceOrder;
-use App\Models\MarketplacePlan;
 use App\Services\Audit\AuditLogger;
 use App\Services\Marketplace\Billing\PurchaseWindow;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -20,9 +20,7 @@ use Illuminate\Validation\ValidationException;
  */
 class EntitlementService
 {
-    public function __construct(private AuditLogger $audit)
-    {
-    }
+    public function __construct(private AuditLogger $audit) {}
 
     public function current(Vendor $vendor): ?VendorEntitlement
     {
@@ -89,6 +87,16 @@ class EntitlementService
      * chained to start when it ends (early renewal adds time instead of overlapping).
      */
     public function grant(Vendor $vendor, User $actor, array $data): VendorEntitlement
+    {
+        // Lock the vendor so two grants (or a grant racing a paid order) can't both pass the overlap check.
+        return DB::transaction(function () use ($vendor, $actor, $data) {
+            Vendor::whereKey($vendor->id)->lockForUpdate()->first();
+
+            return $this->grantLocked($vendor, $actor, $data);
+        });
+    }
+
+    private function grantLocked(Vendor $vendor, User $actor, array $data): VendorEntitlement
     {
         $latestEnd = $vendor->entitlements()->where('status', 'active')->max('ends_at');
         $start = isset($data['starts_at'])

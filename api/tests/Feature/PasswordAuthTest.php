@@ -3,9 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * The traditional email+password path, alongside Firebase — not every
@@ -98,5 +99,99 @@ class PasswordAuthTest extends ApiTestCase
         $this->assertSame($real->json('message'), $fake->json('message'));
 
         Notification::assertSentTo(User::where('email', 'exists@example.test')->first(), ResetPassword::class);
+    }
+
+    public function test_email_case_does_not_create_a_second_account_and_login_ignores_it(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Vendor Demo', 'email' => 'Vendor.Demo@Example.test',
+            'password' => 'Correct-Horse1', 'password_confirmation' => 'Correct-Horse1',
+        ])->assertCreated()->assertJsonPath('data.user.email', 'vendor.demo@example.test');
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Vendor Again', 'email' => 'vendor.demo@example.test',
+            'password' => 'Correct-Horse1', 'password_confirmation' => 'Correct-Horse1',
+        ])->assertStatus(422)->assertJsonValidationErrors(['email'], 'error.fields');
+
+        $this->postJson('/api/v1/auth/login', ['email' => ' VENDOR.DEMO@example.test ', 'password' => 'Correct-Horse1'])->assertOk();
+        $this->assertSame(1, User::where('email', 'vendor.demo@example.test')->count());
+    }
+
+    public function test_registration_validates_every_field(): void
+    {
+        $ok = ['name' => 'Asha Vendor', 'email' => 'asha@example.test', 'password' => 'Correct-Horse1', 'password_confirmation' => 'Correct-Horse1'];
+
+        $this->postJson('/api/v1/auth/register', [])->assertStatus(422)->assertJsonValidationErrors(['name', 'email', 'password'], 'error.fields');
+        $this->postJson('/api/v1/auth/register', array_merge($ok, ['email' => 'not-an-email']))->assertStatus(422);
+        $this->postJson('/api/v1/auth/register', array_merge($ok, ['name' => 'A']))->assertStatus(422);
+        $this->postJson('/api/v1/auth/register', array_merge($ok, ['password_confirmation' => 'Different-Horse1']))->assertStatus(422);
+        foreach (['Short1A', 'nouppercase1', 'NOLOWERCASE1', 'NoNumbersHere'] as $weak) {
+            $this->postJson('/api/v1/auth/register', array_merge($ok, ['password' => $weak, 'password_confirmation' => $weak]))
+                ->assertStatus(422)->assertJsonValidationErrors(['password'], 'error.fields');
+        }
+        $this->assertSame(0, User::where('email', 'asha@example.test')->count());
+    }
+
+    public function test_a_suspended_account_cannot_log_in_and_its_sessions_are_revoked(): void
+    {
+        $user = $this->makeUser(['user'], ['email' => 'suspended@example.test', 'password' => 'Right-password1', 'status' => 'suspended']);
+
+        $this->postJson('/api/v1/auth/login', ['email' => 'suspended@example.test', 'password' => 'Right-password1'])
+            ->assertForbidden()->assertJsonPath('error.code', 'account_suspended');
+        // A wrong password still says nothing about the account state.
+        $this->postJson('/api/v1/auth/login', ['email' => 'suspended@example.test', 'password' => 'wrong'])
+            ->assertStatus(401)->assertJsonPath('error.code', 'invalid_credentials');
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
+    public function test_a_suspended_account_cannot_sign_in_with_a_phone_code(): void
+    {
+        $this->makeUser(['user'], ['phone' => '9876500000', 'status' => 'suspended']);
+        Http::fake(['control.msg91.com/*' => Http::response(['type' => 'success', 'message' => '919876500000'])]);
+
+        $this->postJson('/api/v1/auth/msg91/verify', ['access_token' => 'good-token'])
+            ->assertForbidden()->assertJsonPath('error.code', 'account_suspended');
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+    }
+
+    public function test_resetting_the_password_signs_out_every_session_and_the_link_works_once(): void
+    {
+        Notification::fake();
+        $user = $this->makeUser(['user'], ['email' => 'reset@example.test', 'password' => 'Old-password1']);
+        $user->createToken('phone');
+        $user->createToken('laptop');
+
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'Reset@Example.test'])->assertOk();
+        $token = null;
+        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $n) use (&$token) {
+            $token = $n->token;
+
+            return true;
+        });
+
+        $this->postJson('/api/v1/auth/reset-password', ['token' => $token, 'email' => 'reset@example.test', 'password' => 'weak', 'password_confirmation' => 'weak'])
+            ->assertStatus(422)->assertJsonValidationErrors(['password'], 'error.fields');
+        $this->postJson('/api/v1/auth/reset-password', ['token' => 'wrong', 'email' => 'reset@example.test', 'password' => 'New-password1', 'password_confirmation' => 'New-password1'])
+            ->assertStatus(422)->assertJsonPath('error.code', 'invalid_reset_token');
+        $this->assertSame(2, $user->tokens()->count());
+
+        $this->postJson('/api/v1/auth/reset-password', ['token' => $token, 'email' => 'reset@example.test', 'password' => 'New-password1', 'password_confirmation' => 'New-password1'])->assertOk();
+        $this->assertSame(0, $user->tokens()->count());
+        $this->postJson('/api/v1/auth/login', ['email' => 'reset@example.test', 'password' => 'Old-password1'])->assertStatus(401);
+        $this->postJson('/api/v1/auth/login', ['email' => 'reset@example.test', 'password' => 'New-password1'])->assertOk();
+
+        // The same link cannot be used again.
+        $this->postJson('/api/v1/auth/reset-password', ['token' => $token, 'email' => 'reset@example.test', 'password' => 'Another-pass1', 'password_confirmation' => 'Another-pass1'])
+            ->assertStatus(422);
+    }
+
+    public function test_profile_email_cannot_take_another_accounts_email(): void
+    {
+        $this->makeUser(['user'], ['email' => 'first@example.test']);
+        $second = $this->makeUser(['user'], ['email' => 'second@example.test']);
+
+        $this->actingAs($second)->putJson('/api/v1/me', ['email' => 'first@example.test'])
+            ->assertStatus(422)->assertJsonValidationErrors(['email'], 'error.fields');
+        $this->actingAs($second)->putJson('/api/v1/me', ['email' => 'second@example.test'])->assertOk();
     }
 }

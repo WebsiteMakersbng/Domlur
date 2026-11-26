@@ -16,7 +16,9 @@ function VendorPanel({ id, onClose }: { id: number; onClose: () => void }) {
   const canSeeBilling = perms.includes('marketplace.billing.view');
   const ent = useQuery({ queryKey: ['mk-admin', 'vendor', id, 'ent'], queryFn: () => marketplaceAdminApi.entitlements(id), enabled: canSeeBilling });
 
-  const [mode, setMode] = useState<'reject' | 'suspend' | 'rejectProfile' | null>(null);
+  const [mode, setMode] = useState<'reject' | 'suspend' | 'rejectProfile' | 'edit' | 'delete' | 'revoke' | null>(null);
+  const [revoking, setRevoking] = useState<number | null>(null);
+  const [edit, setEdit] = useState<{ name: string; description: string; reason: string } | null>(null);
   const [msg, setMsg] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
   const [grant, setGrant] = useState({ days: '30', listing_limit: '5', banner_limit: '1', reason: '' });
 
@@ -31,6 +33,18 @@ function VendorPanel({ id, onClose }: { id: number; onClose: () => void }) {
   const suspend = useMutation({ mutationFn: (r: string) => marketplaceAdminApi.suspend(id, r), onSuccess: () => done('Business suspended.'), onError: fail });
   const reinstate = useMutation({ mutationFn: () => marketplaceAdminApi.reinstate(id), onSuccess: () => done('Business reinstated.'), onError: fail });
   const preview = useQuery({ queryKey: ['mk-admin', 'vendor', id, 'preview'], queryFn: () => marketplaceAdminApi.suspensionPreview(id), enabled: mode === 'suspend' });
+  const editM = useMutation({
+    mutationFn: () => marketplaceAdminApi.editVendor(id, { name: edit!.name.trim(), description: edit!.description, reason: edit!.reason.trim() }),
+    onSuccess: () => { setEdit(null); done('Business details updated.'); }, onError: fail,
+  });
+  const deleteM = useMutation({
+    mutationFn: (r: string) => marketplaceAdminApi.deleteVendor(id, r),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['mk-admin'] }); onClose(); }, onError: fail,
+  });
+  const revokeM = useMutation({
+    mutationFn: ({ eid, r }: { eid: number; r: string }) => marketplaceAdminApi.revokeAccess(id, eid, r),
+    onSuccess: () => { setRevoking(null); done('Access switched off.'); }, onError: fail,
+  });
   const grantM = useMutation({
     mutationFn: () => marketplaceAdminApi.grant(id, { reason: grant.reason.trim(), days: Number(grant.days), listing_limit: Number(grant.listing_limit), banner_limit: Number(grant.banner_limit) }),
     onSuccess: () => { setGrant((g) => ({ ...g, reason: '' })); done('Access granted.'); }, onError: fail,
@@ -82,9 +96,23 @@ function VendorPanel({ id, onClose }: { id: number; onClose: () => void }) {
         {can.review && v.status === 'submitted' && <button onClick={() => setMode(mode === 'reject' ? null : 'reject')} className={BTN_GHOST}>Reject…</button>}
         {can.suspend && v.status === 'verified' && <button onClick={() => setMode(mode === 'suspend' ? null : 'suspend')} className={BTN_GHOST}>Suspend…</button>}
         {can.suspend && v.status === 'suspended' && <button onClick={() => reinstate.mutate()} disabled={reinstate.isPending} className={BTN_PRIMARY}>Reinstate</button>}
+        {can.review && <button onClick={() => { setMode(mode === 'edit' ? null : 'edit'); setEdit({ name: v.name, description: v.description ?? '', reason: '' }); }} className={BTN_GHOST}>Edit details…</button>}
+        {can.suspend && (v.status === 'draft' || v.status === 'rejected' || v.status === 'submitted') && <button onClick={() => setMode(mode === 'delete' ? null : 'delete')} className={BTN_GHOST}>Delete…</button>}
         {!can.review && !can.suspend && <span className="text-xs text-brand-muted">Read-only: your role cannot verify or suspend.</span>}
       </div>
 
+      {mode === 'edit' && edit && (
+        <form onSubmit={(e) => { e.preventDefault(); setMsg(null); editM.mutate(); }} className="space-y-3 rounded-lg border border-brand-hairline bg-brand-canvas p-3">
+          <Field label="Business name" htmlFor={`e-name-${id}`}><input id={`e-name-${id}`} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} className={INPUT} maxLength={120} /></Field>
+          <Field label="Description" htmlFor={`e-desc-${id}`}><textarea id={`e-desc-${id}`} rows={3} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} className={INPUT} maxLength={2000} /></Field>
+          <Field label="Reason for the change" htmlFor={`e-reason-${id}`} hint="Shown to the vendor and kept in the audit log."><input id={`e-reason-${id}`} value={edit.reason} onChange={(e) => setEdit({ ...edit, reason: e.target.value })} className={INPUT} /></Field>
+          <div className="flex gap-2">
+            <button disabled={editM.isPending || edit.name.trim().length < 2 || edit.reason.trim().length < 5} className={BTN_PRIMARY}>Save changes</button>
+            <button type="button" onClick={() => setMode(null)} className={BTN_GHOST}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {mode === 'delete' && <ReasonForm label="Why is this business being deleted? (Only businesses with no listings, banners or payments can be deleted.)" confirm="Delete business" busy={deleteM.isPending} onSubmit={(r) => deleteM.mutate(r)} onCancel={() => setMode(null)} />}
       {mode === 'reject' && <ReasonForm label="Why is this business being rejected?" confirm="Reject business" busy={reject.isPending} onSubmit={(r) => reject.mutate(r)} onCancel={() => setMode(null)} />}
       {mode === 'suspend' && (
         <div>
@@ -98,7 +126,13 @@ function VendorPanel({ id, onClose }: { id: number; onClose: () => void }) {
           {ent.data && ent.data.history.length > 0 && (
             <ul className="mb-4 space-y-1 text-xs text-brand-charcoal">
               {ent.data.history.map((h) => (
-                <li key={h.id}>{fmtDate(h.starts_at)} → {fmtDate(h.ends_at)} · {h.listing_limit} services / {h.banner_limit} banner · {h.source}{h.granted_by ? ` by ${h.granted_by}` : ''}{h.reason ? ` — ${h.reason}` : ''}</li>
+                <li key={h.id}>
+                  {fmtDate(h.starts_at)} → {fmtDate(h.ends_at)} · {h.listing_limit} services / {h.banner_limit} banner · {h.source}{h.status !== 'active' ? ` (${h.status})` : ''}{h.granted_by ? ` by ${h.granted_by}` : ''}{h.reason ? ` — ${h.reason}` : ''}
+                  {can.grant && h.status === 'active' && h.source !== 'purchase' && new Date(h.ends_at) > new Date() && (
+                    <button onClick={() => setRevoking(revoking === h.id ? null : h.id)} className="ml-2 font-semibold text-brand-danger underline">Switch off…</button>
+                  )}
+                  {revoking === h.id && <ReasonForm label="Why is this access being switched off?" confirm="Switch off access" busy={revokeM.isPending} onSubmit={(r) => revokeM.mutate({ eid: h.id, r })} onCancel={() => setRevoking(null)} />}
+                </li>
               ))}
             </ul>
           )}
@@ -123,24 +157,36 @@ function VendorPanel({ id, onClose }: { id: number; onClose: () => void }) {
 export function AdminMarketplaceVendors() {
   const [status, setStatus] = useState<string>('submitted');
   const [open, setOpen] = useState<number | null>(null);
-  const list = useQuery({ queryKey: ['mk-admin', 'vendors', status], queryFn: () => marketplaceAdminApi.vendors(status || undefined) });
+  const [q, setQ] = useState('');
+  const [term, setTerm] = useState('');
+  const [page, setPage] = useState(1);
+  const list = useQuery({
+    queryKey: ['mk-admin', 'vendors', status, term, page],
+    queryFn: () => marketplaceAdminApi.vendors({ status: status || undefined, q: term || undefined, page }),
+  });
+  const rows = list.data?.rows ?? [];
+  const meta = list.data?.meta;
 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-brand-ink">Marketplace vendors</h2>
+        <form onSubmit={(e) => { e.preventDefault(); setTerm(q.trim()); setPage(1); setOpen(null); }} role="search" className="flex items-center gap-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search vendors by name" placeholder="Search by name" className="rounded-lg border border-brand-hairline bg-brand-surface px-3 py-1.5 text-sm" />
+          <button className={BTN_GHOST}>Search</button>
+        </form>
         <label className="flex items-center gap-2 text-sm text-brand-charcoal">Show
-          <select value={status} onChange={(e) => { setStatus(e.target.value); setOpen(null); }} className="rounded-lg border border-brand-hairline bg-brand-surface px-2 py-1.5 text-sm">
+          <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); setOpen(null); }} className="rounded-lg border border-brand-hairline bg-brand-surface px-2 py-1.5 text-sm">
             {STATUSES.map((s) => <option key={s} value={s}>{s === '' ? 'all' : s}</option>)}
           </select>
         </label>
       </div>
 
-      {list.isLoading ? <SkeletonGrid count={3} /> : list.error ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : (list.data ?? []).length === 0 ? (
-        <EmptyState title={status ? `No ${status} vendors` : 'No vendors yet'} hint="Oldest submissions appear first." />
+      {list.isLoading ? <SkeletonGrid count={3} /> : list.error ? <ErrorState error={list.error} onRetry={() => list.refetch()} /> : rows.length === 0 ? (
+        <EmptyState title={term ? `No vendors match "${term}"` : status ? `No ${status} vendors` : 'No vendors yet'} hint="Oldest submissions appear first." />
       ) : (
         <ul className="space-y-3">
-          {list.data!.map((v) => (
+          {rows.map((v) => (
             <li key={v.id}>
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-hairline bg-brand-surface p-4">
                 <div className="min-w-0">
@@ -157,6 +203,13 @@ export function AdminMarketplaceVendors() {
             </li>
           ))}
         </ul>
+      )}
+      {meta && meta.last_page > 1 && (
+        <div className="mt-4 flex items-center justify-between text-sm text-brand-charcoal">
+          <button disabled={page <= 1} onClick={() => { setPage(page - 1); setOpen(null); }} className={BTN_GHOST}>Previous</button>
+          <span>Page {meta.page} of {meta.last_page} · {meta.total} vendors</span>
+          <button disabled={page >= meta.last_page} onClick={() => { setPage(page + 1); setOpen(null); }} className={BTN_GHOST}>Next</button>
+        </div>
       )}
     </div>
   );

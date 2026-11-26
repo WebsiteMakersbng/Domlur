@@ -1,110 +1,125 @@
-import { useState } from 'react';
+import { createElement, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Building2,
-  ChevronDown,
-  ChevronRight,
-  Dumbbell,
-  House,
-  LayoutGrid,
-  Scissors,
-  Search,
-  ShoppingCart,
-  Star,
-  Stethoscope,
-  Utensils,
-  Wrench,
-  Hospital,
-  Briefcase,
-  CalendarDays,
-  KeyRound,
-  MessageCircle,
-  ShoppingBag,
-  Tag,
-  type LucideIcon,
+  ArrowRight, Briefcase, Building2, CalendarDays, ChevronRight, Clock, Handshake, House, Hospital, LayoutGrid, MapPin, MapPinned, MessageCircle, Megaphone, Search, Star, Tag, Utensils, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { listingsApi } from '@/api/listings';
 import { marketplaceApi } from '@/api/marketplace';
-import { MARKETPLACE_ENABLED } from '@/lib/flags';
-import { apiUrl } from '@/api/client';
-import { categoryIcon } from '@/lib/categoryIcons';
-import { reviewsApi } from '@/api/reviews';
 import { referenceApi } from '@/api/reference';
-import { ListingCard } from '@/components/ListingCard';
+import { MARKETPLACE_ENABLED } from '@/lib/flags';
+import { categoryIcon } from '@/lib/categoryIcons';
+import { catalogPhoto, factsLine, locationOf, priceOf, readSaved, writeSaved } from '@/lib/catalogDisplay';
+import { formatRupees } from '@/lib/format';
+import { SelectMenu } from '@/components/ui/SelectMenu';
+import { ResultCard } from '@/components/listing/ResultCard';
+import { HomeSponsorCarousel } from '@/components/ads/HomeSponsorCarousel';
 import { LOCAL_UPDATES, type LocalUpdate } from '@/lib/localUpdates';
+import type { CatalogCategory, CatalogListing } from '@/types/marketplace';
 
 const UPDATE_BADGE: Record<LocalUpdate['tag'], string> = {
-  Traffic: 'bg-brand-navy',
-  Civic: 'bg-brand-navy',
-  Opening: 'bg-brand-amber',
-  Metro: 'bg-brand-navy',
+  Traffic: 'bg-red-700',
+  Civic: 'bg-emerald-700',
+  Opening: 'bg-blue-700',
+  Metro: 'bg-purple-700',
   Event: 'bg-brand-navy',
 };
 
-// Placeholder box for ad inventory — swap the inner content for a real ad tag.
-function AdSpace({ label, size, className = '' }: { label: string; size: string; className?: string }) {
-  return (
-    <div
-      className={`flex flex-col items-center justify-center rounded-lg border border-dashed border-brand-muted/40 bg-brand-hairline/40 text-center text-brand-charcoal-soft ${className}`}
-    >
-      <span className="text-sm font-semibold uppercase tracking-wide">{label}</span>
-      <span className="text-xs">({size})</span>
-    </div>
+// Categories that have a photo cut-out in public/categories (sources in CREDITS.md there). A category staff add later
+// has none yet, so its tile shows the category's icon instead of a broken image.
+const CATEGORY_PHOTOS = new Set([
+  'restaurants', 'pg-rentals', 'real-estate', 'clinics-hospitals', 'gyms-fitness', 'grocery-stores', 'salons-spas', 'home-services',
+  'mobiles-electronics', 'vehicles', 'home-furniture', 'jobs', 'fashion-beauty', 'pets', 'agriculture-farming', 'education-tutoring',
+]);
+
+/** One category: a soft grey tile with a picture of the thing, and the name underneath. */
+function CategoryTile({ slug, name, icon, to, onClick }: { slug: string; name: string; icon?: string | null; to?: string; onClick?: () => void }) {
+  const inner = (
+    <>
+      <span className="grid aspect-square w-full max-w-32 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-canvas p-2 transition group-hover:bg-brand-navy-soft sm:p-3 lg:p-4">
+        {CATEGORY_PHOTOS.has(slug)
+          ? <img src={`/categories/${slug}.webp`} alt="" width={96} height={96} loading="lazy" className="h-full min-h-0 w-full object-contain transition-transform group-hover:scale-105 motion-reduce:transition-none" />
+          : createElement(categoryIcon(icon), { className: 'h-10 w-10 text-brand-navy', strokeWidth: 1.5, 'aria-hidden': true })}
+      </span>
+      <span className="mt-2.5 text-xs font-medium leading-snug text-brand-ink sm:text-[15px]">{name}</span>
+    </>
   );
+  const cls = 'group flex w-full flex-col items-center text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy';
+  return to ? <Link to={to} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
-const QUICK_LINKS: { label: string; icon: LucideIcon; q: string }[] = [
-  { label: 'Rent / Buy', icon: House, q: '' },
-  { label: 'Food', icon: Utensils, q: 'Food' },
-  { label: 'Hospitals', icon: Hospital, q: 'Hospital' },
-  { label: 'Services', icon: Wrench, q: 'Services' },
-  { label: 'More', icon: LayoutGrid, q: '' },
+// Shown only when the marketplace is switched off (no directory categories exist then).
+const FALLBACK_CATEGORIES: { slug: string; label: string; q: string }[] = [
+  { slug: 'restaurants', label: 'Restaurants', q: 'Restaurant' },
+  { slug: 'pg-rentals', label: 'PG / Rentals', q: 'PG' },
+  { slug: 'real-estate', label: 'Real Estate', q: 'Flat' },
+  { slug: 'clinics-hospitals', label: 'Clinics & Hospitals', q: 'Clinic' },
+  { slug: 'gyms-fitness', label: 'Gyms & Fitness', q: 'Gym' },
+  { slug: 'grocery-stores', label: 'Grocery Stores', q: 'Grocery' },
+  { slug: 'salons-spas', label: 'Salons & Spas', q: 'Salon' },
+  { slug: 'home-services', label: 'Home Services', q: 'Services' },
 ];
 
-const CATEGORIES: { label: string; icon: LucideIcon; color: string; q: string }[] = [
-  { label: 'Restaurants', icon: Utensils, color: 'text-brand-navy', q: 'Restaurant' },
-  { label: 'PG / Rentals', icon: House, color: 'text-brand-navy', q: 'PG' },
-  { label: 'Real Estate', icon: Building2, color: 'text-brand-navy', q: 'Flat' },
-  { label: 'Clinics & Hospitals', icon: Stethoscope, color: 'text-brand-navy', q: 'Clinic' },
-  { label: 'Gyms & Fitness', icon: Dumbbell, color: 'text-brand-navy', q: 'Gym' },
-  { label: 'Grocery Stores', icon: ShoppingCart, color: 'text-brand-navy', q: 'Grocery' },
-  { label: 'Salons & Spas', icon: Scissors, color: 'text-brand-navy', q: 'Salon' },
-  { label: 'Home Services', icon: Wrench, color: 'text-brand-navy', q: 'Services' },
-];
+// Quick links under the search bar. Directory shortcuts exist only when the marketplace is on.
+const QUICK_LINKS: { label: string; to: string; icon: LucideIcon }[] = MARKETPLACE_ENABLED
+  ? [
+      { label: 'Rent / Buy', to: '/browse', icon: House },
+      { label: 'Food', to: '/directory/restaurants', icon: Utensils },
+      { label: 'Hospitals', to: '/directory/clinics-hospitals', icon: Hospital },
+      { label: 'Services', to: '/directory/home-services', icon: Wrench },
+      { label: 'More', to: '/directory', icon: LayoutGrid },
+    ]
+  : [
+      { label: 'Rent / Buy', to: '/browse', icon: House },
+      { label: 'PGs', to: '/browse?type=pg', icon: Building2 },
+      { label: 'Rooms', to: '/browse?type=room', icon: MapPinned },
+      { label: 'More', to: '/browse', icon: LayoutGrid },
+    ];
 
-// OLX-style category icons: strong icon colour on a soft round tint.
 const COMMUNITY: { label: string; sub: string; icon: LucideIcon; bg: string; fg: string; to: string }[] = [
-  { label: 'Buy / Sell', sub: 'Post free ads', icon: ShoppingBag, bg: 'bg-brand-navy-soft', fg: 'text-brand-navy', to: '/become-pm' },
-  { label: 'Jobs in Domlur', sub: 'Find local jobs', icon: Briefcase, bg: 'bg-brand-navy-soft', fg: 'text-brand-navy', to: '/browse' },
-  { label: 'Rooms & Flatmates', sub: 'Find your match', icon: KeyRound, bg: 'bg-brand-navy-soft', fg: 'text-brand-navy', to: '/browse?q=flatmate' },
-  { label: 'Events', sub: 'Local events', icon: CalendarDays, bg: 'bg-brand-navy-soft', fg: 'text-brand-navy', to: '/browse' },
-  { label: 'Offers & Deals', sub: 'Exclusive offers', icon: Tag, bg: 'bg-brand-navy-soft', fg: 'text-brand-navy', to: '/browse' },
-  { label: 'Domlur Forum', sub: 'Join discussion', icon: MessageCircle, bg: 'bg-brand-navy-soft', fg: 'text-brand-navy', to: '/messages' },
+  { label: 'Buy / Sell', sub: 'Post ads', icon: Handshake, bg: 'bg-orange-50', fg: 'text-orange-700', to: MARKETPLACE_ENABLED ? '/directory/mobiles-electronics' : '/become-pm' },
+  { label: 'Jobs in Domlur', sub: 'Find local jobs', icon: Briefcase, bg: 'bg-pink-50', fg: 'text-brand-navy', to: MARKETPLACE_ENABLED ? '/directory/jobs' : '/browse' },
+  { label: 'Lost & Found', sub: 'Find or report', icon: MapPinned, bg: 'bg-green-50', fg: 'text-green-700', to: '/#local-updates' },
+  { label: 'Events', sub: 'Local events', icon: CalendarDays, bg: 'bg-blue-50', fg: 'text-brand-navy', to: '/#local-updates' },
+  { label: 'Offers & Deals', sub: 'Exclusive offers', icon: Tag, bg: 'bg-amber-50', fg: 'text-orange-700', to: MARKETPLACE_ENABLED ? '/directory' : '/browse' },
+  { label: 'Domlur Forum', sub: 'Join discussion', icon: MessageCircle, bg: 'bg-rose-50', fg: 'text-sky-700', to: '/messages' },
 ];
 
-// Simple city-skyline silhouette for the hero background — no image asset needed.
-function Skyline() {
-  return (
-    <svg viewBox="0 0 1200 200" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-32 w-full opacity-10" aria-hidden>
-      <path
-        fill="#ffffff"
-        d="M0 200V140h40v-30h30v50h25V90h45v70h20v-40h35v-60h50v100h20V70h40v90h30v-50h25v70h35V60h55v100h20v-70h40v90h25V100h45v60h30V40h60v120h25v-60h40v80h30V80h50v80h20v-50h35v70h30V90h45v70h25v-40h40v80h30V70h55v130Z"
-      />
-    </svg>
-  );
+type FeaturedItem = {
+  key: string; title: string; href: string; location: string; facts: string; kicker: string;
+  price: { amount: string; unit: string } | null; photo: { src: string; alt: string } | null; icon: LucideIcon;
+  /** Set for directory listings only: the heart uses the same saved list as the category pages. */
+  slug?: string; saveNoun?: string;
+};
+const FEATURED_COUNT = 5;
+
+function toFeatured(r: CatalogListing, categories: CatalogCategory[]): FeaturedItem {
+  const isPg = r.category.slug === 'pg-rentals';
+  return {
+    key: `c${r.id}`,
+    title: r.title,
+    href: `/directory/${r.category.slug}/${r.slug}`,
+    location: locationOf(r),
+    facts: factsLine(r, 2),
+    kicker: isPg ? 'PG & Hostels' : r.category.name,
+    price: priceOf(r),
+    photo: catalogPhoto(r),
+    icon: categoryIcon(categories.find((c) => c.slug === r.category.slug)?.icon),
+    slug: r.slug,
+    saveNoun: isPg ? 'property' : 'listing',
+  };
 }
 
-function SectionHeader({ title, sub, link }: { title: string; sub?: string; link?: { to: string; label: string } }) {
+function SectionHeader({ title, sub, link, icon }: { title: string; sub?: string; link?: { to: string; label: string }; icon?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex items-end justify-between gap-4">
+    <div className="mb-4 flex items-end justify-between gap-4">
       <div>
-        <h2 className="text-xl font-bold text-brand-ink sm:text-2xl">{title}</h2>
-        {sub && <p className="mt-0.5 text-xs text-brand-muted">{sub}</p>}
+        <h2 className="flex items-center gap-2 text-xl font-extrabold text-brand-ink sm:text-2xl">{icon}{title}</h2>
+        {sub && <p className="mt-0.5 text-xs text-brand-muted sm:text-sm">{sub}</p>}
       </div>
       {link && (
-        <Link to={link.to} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-semibold text-brand-navy hover:underline">
-          {link.label} <ChevronRight className="h-4 w-4" />
+        <Link to={link.to} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-bold text-brand-navy hover:underline">
+          {link.label} <ChevronRight className="h-4 w-4" aria-hidden />
         </Link>
       )}
     </div>
@@ -116,367 +131,238 @@ export function Home() {
   const [category, setCategory] = useState('');
   const [locality, setLocality] = useState('');
   const navigate = useNavigate();
+  const [saved, setSaved] = useState(readSaved);
 
-  const { data: listingsPage, isLoading } = useQuery({
-    queryKey: ['listings', 'home'],
-    queryFn: () => listingsApi.list({ sort: 'recent' }, 1, 8),
-  });
-
-  const { data: reviews } = useQuery({
-    queryKey: ['reviews', 'home'],
-    queryFn: () => reviewsApi.list({ review_type: 'listing' }),
-  });
-
-  // Catalog-backed category cards (flag on). Same eight cards, now driven by the database:
-  // stable slugs, real counts, and any category staff add later appears with no code change.
-  const { data: catalogCategories } = useQuery({
-    queryKey: ['marketplace', 'categories'],
-    queryFn: marketplaceApi.categories,
+  const { data: propertyPage } = useQuery({ queryKey: ['listings', 'home'], queryFn: () => listingsApi.list({ sort: 'recent' }, 1, 8), enabled: !MARKETPLACE_ENABLED });
+  const { data: propertyCount } = useQuery({ queryKey: ['listings', 'home', 'count'], queryFn: () => listingsApi.list({ sort: 'recent' }, 1, 1) });
+  const { data: catalogCategories } = useQuery({ queryKey: ['marketplace', 'categories'], queryFn: marketplaceApi.categories, enabled: MARKETPLACE_ENABLED });
+  // One listing from each of the main categories (the newest), so the row is a varied mix of local businesses rather than
+  // whichever category happened to post last.
+  const { data: featuredRows, isLoading: featuredLoading } = useQuery({
+    queryKey: ['marketplace', 'featured'],
+    queryFn: marketplaceApi.featured,
     enabled: MARKETPLACE_ENABLED,
+    staleTime: 60_000,
   });
+  const { data: localities } = useQuery({ queryKey: ['localities', 'home'], queryFn: () => referenceApi.localities() });
 
-  // One sponsored placement (slice 2): an approved, in-schedule banner from a verified vendor with an active plan.
-  const { data: sponsored } = useQuery({
-    queryKey: ['marketplace', 'banners', 'home_top'],
-    queryFn: () => marketplaceApi.banners('home_top'),
-    enabled: MARKETPLACE_ENABLED,
-  });
-  const sponsoredBanner = sponsored?.[0];
-
-  const { data: localities } = useQuery({
-    queryKey: ['localities', 'home'],
-    queryFn: () => referenceApi.localities(),
-  });
-
-  function go(q: string) {
-    navigate(q ? `/browse?q=${encodeURIComponent(q)}` : '/browse');
-  }
+  const go = (q: string) => navigate(q ? `/browse?q=${encodeURIComponent(q)}` : '/browse');
 
   function onSearch(e: React.FormEvent) {
     e.preventDefault();
-    go([query, category, locality].filter(Boolean).join(' '));
+    const area = (localities ?? []).find((l) => l.slug === locality);
+    const term = query.trim();
+    if (MARKETPLACE_ENABLED && category && category !== 'properties') {
+      const params = new URLSearchParams();
+      if (term) params.set('q', term);
+      if (locality) params.set('locality', locality);
+      navigate(`/directory/${category}${params.toString() ? `?${params}` : ''}`);
+      return;
+    }
+    // Everything else is a property search, with the area folded into the keywords like the header search does.
+    go([term, !MARKETPLACE_ENABLED ? category : '', area?.name].filter(Boolean).join(' '));
   }
 
-  const listings = listingsPage?.data ?? [];
-  const total = listingsPage?.meta.total;
+  const featured: FeaturedItem[] = MARKETPLACE_ENABLED
+    ? (featuredRows ?? []).slice(0, FEATURED_COUNT).map((r) => toFeatured(r, catalogCategories ?? []))
+    : (propertyPage?.data ?? []).slice(0, FEATURED_COUNT).map((l) => {
+        const src = l.photos.find((p) => !/\.(mp4|webm|mov)$/i.test(p));
+        return {
+          key: `p${l.id}`, title: l.title, href: `/listings/${l.id}`, location: [l.locality, l.city].filter(Boolean).join(', ') || 'Bengaluru',
+          facts: l.type_label, kicker: l.type_label, price: { amount: formatRupees(l.rent), unit: '/ month' },
+          photo: src ? { src, alt: l.title } : null, icon: House,
+        };
+      });
+  const toggleSaved = (slug: string) => {
+    const next = saved.includes(slug) ? saved.filter((item) => item !== slug) : [...saved, slug];
+    setSaved(next);
+    writeSaved(next);
+  };
 
-  const topLocalities = [...(localities ?? [])].sort((a, b) => b.listing_count - a.listing_count).slice(0, 8);
+  const realEstate = catalogCategories?.find((c) => c.slug === 'real-estate');
+  const searchField = 'min-h-12 px-4 text-sm font-medium text-brand-ink hover:bg-brand-canvas focus-visible:bg-brand-navy-soft';
+  const icon16 = (key?: string | null) => createElement(categoryIcon(key), { size: 16 });
+  const categoryOptions = [
+    { value: '', label: 'All Categories', icon: <LayoutGrid size={16} /> },
+    ...(MARKETPLACE_ENABLED
+      ? [{ value: 'properties', label: 'Properties', icon: <House size={16} /> },
+        ...(catalogCategories ?? []).map((c) => ({ value: c.slug, label: c.slug === 'pg-rentals' ? 'PG & Hostels' : c.name, icon: icon16(c.icon) }))]
+      : [{ value: 'Flat', label: 'Flats' }, { value: 'PG', label: 'PG' }, { value: 'Room', label: 'Rooms' }, { value: 'Flatmate', label: 'Flatmates' }]),
+  ];
 
   return (
     <div>
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-brand-navy-dark via-[#123a7a] to-brand-navy text-white">
-        {/* Photo: Vidhana Soudha, Bengaluru — see public/hero/credits.json */}
-        <img
-          src="/hero/vidhana-soudha.jpg"
-          alt="Vidhana Soudha, Bengaluru, lit up at night"
-          className="absolute inset-0 h-full w-full object-cover object-[60%_40%]"
-          style={{ filter: 'grayscale(0.85) contrast(1.05)' }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/65 via-slate-900/45 to-slate-950/75" />
-        <p className="absolute bottom-1.5 right-3 z-10 text-[10px] text-white/40">
-          Photo: DeepanjanGhosh, CC BY-SA 4.0 — Wikimedia Commons
-        </p>
-        <div className="relative mx-auto max-w-4xl px-4 py-16 text-center sm:py-20">
-          <h1 className="text-3xl font-extrabold leading-tight sm:text-5xl">
-            Everything You Need in Domlur,
-            <br />
-            <span className="text-brand-amber">One Place.</span>
+      {/* Hero: full-bleed photo, big headline, one search bar and a row of quick links */}
+      <section className="relative isolate overflow-hidden bg-brand-navy-dark text-white">
+        <img src="/hero/vidhana-soudha.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[50%_38%]" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-slate-950/70 via-slate-950/55 to-slate-950/75" />
+        <div className="mx-auto max-w-5xl px-4 py-12 text-center sm:py-16 lg:py-20">
+          <h1 className="text-3xl font-extrabold tracking-tight drop-shadow sm:text-5xl">
+            Everything you need in <span className="text-orange-400">Domlur</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-md text-sm text-white/85 sm:text-base">
-            Discover the best places, homes, services and updates in and around Domlur.
-          </p>
 
-          <form
-            onSubmit={onSearch}
-            className="mx-auto mt-8 flex max-w-3xl flex-col overflow-hidden rounded-xl bg-white text-brand-ink shadow-2xl sm:flex-row"
-          >
-            <label className="flex flex-1 items-center gap-2 px-4">
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search"
-                placeholder="Search for flats, PGs, restaurants, services…"
-                className="min-w-0 flex-1 bg-transparent py-3.5 text-sm placeholder:text-brand-muted focus:outline-none"
-              />
-              <Search className="h-4 w-4 text-brand-muted" />
+          <form onSubmit={onSearch} role="search" className="mx-auto mt-7 grid max-w-4xl overflow-hidden rounded-xl bg-white text-left text-brand-ink shadow-xl sm:grid-cols-[minmax(0,1fr)_11rem_9rem_auto]">
+            <label className="flex min-w-0 items-center gap-2 px-4 focus-within:bg-brand-navy-soft">
+              <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search" placeholder="Search for restaurants, flats, services…"
+                className="min-h-12 min-w-0 flex-1 bg-transparent text-sm placeholder:text-brand-muted focus-visible:outline-none" />
+              <Search className="h-5 w-5 shrink-0 text-brand-muted" aria-hidden />
             </label>
-            <div className="relative border-t border-brand-hairline sm:w-44 sm:border-l sm:border-t-0">
-              <select
-                aria-label="Category"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="h-full w-full appearance-none bg-transparent px-4 py-3.5 text-sm focus:outline-none"
-              >
-                <option value="">All Categories</option>
-                <option value="Flat">Flats</option>
-                <option value="PG">PG</option>
-                <option value="Room">Rooms</option>
-                <option value="Flatmate">Flatmates</option>
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
-            </div>
-            <div className="relative border-t border-brand-hairline sm:w-36 sm:border-l sm:border-t-0">
-              <select
-                aria-label="Area"
-                value={locality}
-                onChange={(e) => setLocality(e.target.value)}
-                className="h-full w-full appearance-none bg-transparent px-4 py-3.5 text-sm focus:outline-none"
-              >
-                <option value="">Any area</option>
-                {(localities ?? []).map((l) => (
-                  <option key={l.id} value={l.name}>{l.name}</option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted" />
-            </div>
-            <button type="submit" className="bg-brand-amber px-8 py-3.5 text-sm font-bold text-white hover:bg-brand-amber-dark">
+            <SelectMenu label="Category" value={category} onChange={setCategory} menuWidth={260} options={categoryOptions}
+              className="border-t border-brand-hairline sm:border-l sm:border-t-0" buttonClassName={searchField} />
+            <SelectMenu label="Area" value={locality} onChange={setLocality} menuWidth={200}
+              options={[{ value: '', label: 'Near Me', icon: <MapPin size={16} /> }, ...(localities ?? []).map((l) => ({ value: l.slug, label: l.name }))]}
+              className="border-t border-brand-hairline sm:border-l sm:border-t-0" buttonClassName={searchField} />
+            <button type="submit" className="min-h-12 bg-brand-amber px-8 text-sm font-bold text-white hover:bg-brand-amber-dark focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white">
               Search
             </button>
           </form>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            {QUICK_LINKS.map(({ label, icon: Icon, q }) => (
-              <button
-                key={label}
-                onClick={() => go(q)}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-semibold backdrop-blur transition hover:bg-white/20"
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
+          <ul className="mx-auto mt-5 flex max-w-4xl flex-wrap justify-center gap-3">
+            {QUICK_LINKS.map(({ label, to, icon: Icon }) => (
+              <li key={label}>
+                <Link to={to} className="inline-flex min-h-12 items-center gap-2.5 rounded-xl border border-white/40 bg-slate-950/45 px-5 text-sm font-bold text-white backdrop-blur-sm hover:bg-slate-950/65 focus-visible:outline-2 focus-visible:outline-white sm:px-7">
+                  <Icon className="h-5 w-5" aria-hidden /> {label}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
+          <p className="mt-6 hidden text-right text-[11px] sm:block">
+            <span className="rounded bg-slate-950/80 px-2 py-1 text-white">Photo: DeepanjanGhosh, CC BY-SA 4.0</span>
+          </p>
         </div>
       </section>
 
-      {/* Top banner ad */}
-      <div className="mx-auto max-w-6xl px-4 pt-8">
-        {sponsoredBanner ? (
-          <a
-            href={sponsoredBanner.target_url}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            className="relative block overflow-hidden rounded-lg border border-brand-hairline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
-          >
-            <img src={apiUrl(sponsoredBanner.image_url)} alt={sponsoredBanner.alt_text} className="h-20 w-full object-cover sm:h-24" />
-            <span className="absolute right-2 top-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Sponsored</span>
-            <span className="sr-only"> — sponsored by {sponsoredBanner.advertiser}; opens in a new tab</span>
-          </a>
-        ) : (
-          <AdSpace label="Top Banner Ad Space" size="970 × 90" className="h-20 sm:h-24" />
-        )}
-      </div>
+      <HomeSponsorCarousel />
 
       {/* Popular categories */}
-      <section className="mx-auto max-w-6xl px-4 pt-12">
-        <SectionHeader
-          title="Popular Categories"
-          link={{ to: MARKETPLACE_ENABLED ? '/directory' : '/browse', label: 'View All Categories' }}
-        />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          {MARKETPLACE_ENABLED && catalogCategories
-            ? catalogCategories.map((c) => {
-                const Icon = categoryIcon(c.icon);
-                return (
-                  <Link
-                    key={c.slug}
-                    to={`/directory/${c.slug}`}
-                    className="group flex flex-col items-center gap-2 rounded-xl border border-brand-hairline bg-brand-surface px-2 py-5 text-center transition hover:-translate-y-0.5 hover:border-brand-amber hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
-                  >
-                    <Icon className="h-8 w-8 text-brand-navy transition-colors group-hover:text-brand-amber" strokeWidth={1.5} aria-hidden />
-                    <span className="text-xs font-semibold text-brand-ink">{c.name}</span>
-                    <span className="text-[11px] text-brand-muted">
-                      {c.listing_count === 0 ? 'No listings yet' : `${c.listing_count} ${c.listing_count === 1 ? 'listing' : 'listings'}`}
-                    </span>
-                  </Link>
-                );
-              })
-            : CATEGORIES.map(({ label, icon: Icon, color, q }) => (
-                <button
-                  key={label}
-                  onClick={() => go(q)}
-                  className="group flex flex-col items-center gap-2 rounded-xl border border-brand-hairline bg-brand-surface px-2 py-5 text-center transition hover:-translate-y-0.5 hover:border-brand-amber hover:shadow-md"
-                >
-                  <Icon className={`h-8 w-8 ${color} transition-colors group-hover:text-brand-amber`} strokeWidth={1.5} />
-                  <span className="text-xs font-semibold text-brand-ink">{label}</span>
-                </button>
-              ))}
+      <section className="mt-8 bg-brand-surface py-8 sm:mt-10 sm:py-10">
+        <div className="mx-auto max-w-6xl px-4">
+          <SectionHeader title="Popular Categories" link={{ to: MARKETPLACE_ENABLED ? '/directory' : '/browse', label: 'View All Categories' }} />
+          {/* 16 categories, so the column count must divide evenly: 4 on phones and tablets, 8 from lg. A 5-column
+              step in between would leave a single orphaned tile on its own row. */}
+          <div className="grid grid-cols-4 items-start gap-x-3 gap-y-5 sm:gap-x-6 lg:grid-cols-8 lg:gap-y-8">
+            {MARKETPLACE_ENABLED && catalogCategories
+              ? catalogCategories.map((c) => <CategoryTile key={c.slug} slug={c.slug} name={c.name} icon={c.icon} to={`/directory/${c.slug}`} />)
+              : FALLBACK_CATEGORIES.map(({ slug, label, q }) => MARKETPLACE_ENABLED
+                  // Still loading the live list: these eight slugs are fixed, so the tiles can already link to their pages.
+                  ? <CategoryTile key={slug} slug={slug} name={label} to={`/directory/${slug}`} />
+                  : <CategoryTile key={slug} slug={slug} name={label} onClick={() => go(q)} />)}
+          </div>
         </div>
       </section>
 
-      {/* Featured listings (real data) */}
-      <section className="mx-auto max-w-6xl px-4 pt-12">
-        <SectionHeader
-          title="★ Featured Listings"
-          sub="Handpicked homes in and around Domlur"
-          link={{ to: '/browse', label: 'View All' }}
-        />
-        {isLoading ? (
-          <p className="text-brand-muted">Loading listings…</p>
-        ) : listings.length === 0 ? (
+      {/* Featured: the same cards as a category's results page */}
+      <section className="mx-auto max-w-6xl px-4 pt-10 sm:pt-12">
+        <SectionHeader title="Featured Listings" sub={MARKETPLACE_ENABLED ? 'Handpicked top businesses in Domlur' : 'Handpicked homes in and around Domlur'}
+          icon={<Star className="h-6 w-6 fill-amber-400 text-amber-400" aria-hidden />} />
+        {featured.length === 0 ? (
           <p className="rounded-xl border border-dashed border-brand-hairline bg-brand-surface p-8 text-center text-brand-muted">
-            No listings yet — check back soon.
+            {featuredLoading ? 'Loading listings…' : 'No listings yet. Check back soon.'}
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {listings.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+          <ul className="-mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:scroll-px-0 sm:px-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:pb-0 [&::-webkit-scrollbar]:hidden">
+            {featured.map(({ key, slug, saveNoun = 'listing', ...item }) => (
+              <ResultCard key={key} {...item} heading="h3" className="w-[78%] shrink-0 snap-start sm:w-[45%] lg:w-auto"
+                saved={slug ? { on: saved.includes(slug), toggle: () => toggleSaved(slug), noun: saveNoun } : undefined} />
             ))}
-          </div>
+          </ul>
         )}
       </section>
 
       {/* Real estate */}
-      <section className="mx-auto max-w-6xl px-4 pt-12">
-        <SectionHeader title="Real Estate in Domlur" link={{ to: '/browse', label: 'View All Properties' }} />
-        <div className="grid gap-5 md:grid-cols-3">
-          <Link to="/browse?q=flat" className="group flex overflow-hidden rounded-xl border border-brand-hairline bg-brand-surface transition hover:shadow-md">
+      <section className="mx-auto max-w-6xl px-4 pt-10 sm:pt-12">
+        <SectionHeader title="Real Estate in Domlur" />
+        <div className="grid gap-4 md:grid-cols-3">
+          <Link to="/browse?type=flat" className="group flex overflow-hidden rounded-xl border border-brand-amber/20 bg-brand-amber-soft transition hover:shadow-md">
             <div className="flex flex-1 flex-col justify-center gap-1 p-5">
-              <h3 className="font-bold text-brand-ink">Flats for Rent</h3>
-              <p className="text-xs text-brand-muted">{total != null ? `${total}+ Properties` : 'Verified homes'}</p>
-              <span className="mt-3 w-fit rounded-md border border-brand-navy px-3 py-1 text-xs font-semibold text-brand-navy group-hover:bg-brand-navy group-hover:text-white">
-                View Listings
-              </span>
+              <span className="mb-2 grid h-10 w-10 place-items-center rounded-lg border border-brand-amber/40 text-brand-amber"><House className="h-5 w-5" aria-hidden /></span>
+              <h3 className="font-extrabold text-brand-ink">Flats for Rent</h3>
+              <p className="text-xs text-brand-charcoal-soft">{propertyCount ? `${propertyCount.meta.total} Properties` : 'Verified homes'}</p>
+              <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-md border border-brand-amber bg-white px-3 py-1.5 text-xs font-bold text-brand-amber group-hover:bg-brand-amber group-hover:text-white">View Listings <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
             </div>
-            <div className="flex w-2/5 shrink-0 items-center justify-center pr-4">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-navy-soft transition group-hover:scale-105 sm:h-24 sm:w-24">
-                <House className="h-9 w-9 text-brand-navy sm:h-11 sm:w-11" strokeWidth={1.75} />
-              </span>
-            </div>
+            <img src="/demo/pg-room-ochre.webp" alt="" loading="lazy" className="w-2/5 shrink-0 object-cover" />
           </Link>
-          <Link to="/browse?q=pg" className="group flex overflow-hidden rounded-xl border border-brand-hairline bg-brand-surface transition hover:shadow-md">
+          <Link to={MARKETPLACE_ENABLED ? '/directory/real-estate' : '/browse?type=pg'} className="group flex overflow-hidden rounded-xl border border-brand-navy/20 bg-brand-navy-soft transition hover:shadow-md">
             <div className="flex flex-1 flex-col justify-center gap-1 p-5">
-              <h3 className="font-bold text-brand-ink">PGs &amp; Rooms</h3>
-              <p className="text-xs text-brand-muted">{localities ? `${localities.length}+ Localities` : 'Near your office'}</p>
-              <span className="mt-3 w-fit rounded-md border border-brand-navy px-3 py-1 text-xs font-semibold text-brand-navy group-hover:bg-brand-navy group-hover:text-white">
-                View Projects
-              </span>
+              <span className="mb-2 grid h-10 w-10 place-items-center rounded-lg border border-brand-navy/40 text-brand-navy"><Building2 className="h-5 w-5" aria-hidden /></span>
+              <h3 className="font-extrabold text-brand-ink">{MARKETPLACE_ENABLED ? 'New Projects' : 'PGs & Rooms'}</h3>
+              <p className="text-xs text-brand-charcoal-soft">{MARKETPLACE_ENABLED ? (realEstate ? `${realEstate.listing_count} Listings` : 'Homes, plots and offices') : 'Near your office'}</p>
+              <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-md border border-brand-navy bg-white px-3 py-1.5 text-xs font-bold text-brand-navy group-hover:bg-brand-navy group-hover:text-white">View Projects <ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
             </div>
-            <div className="flex w-2/5 shrink-0 items-center justify-center pr-4">
-              <span className="flex h-20 w-20 items-center justify-center rounded-full bg-brand-navy-soft transition group-hover:scale-105 sm:h-24 sm:w-24">
-                <Building2 className="h-9 w-9 text-brand-navy sm:h-11 sm:w-11" strokeWidth={1.75} />
-              </span>
-            </div>
+            <div className="grid w-2/5 shrink-0 place-items-center bg-gradient-to-br from-sky-200 to-brand-navy/70 text-white"><Building2 className="h-20 w-20 opacity-80" strokeWidth={1.1} aria-hidden /></div>
           </Link>
-          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-brand-navy/30 bg-brand-navy-soft p-6 text-center">
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white">
-              <House className="h-8 w-8 text-brand-navy" strokeWidth={1.75} />
-            </span>
-            <h3 className="text-lg font-bold text-brand-ink">Post Your Property</h3>
+          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-brand-navy/20 bg-brand-navy-soft p-6 text-center">
+            <span className="grid h-12 w-12 place-items-center rounded-lg border border-brand-navy/40 bg-white text-brand-navy"><House className="h-6 w-6" aria-hidden /></span>
+            <h3 className="text-lg font-extrabold text-brand-ink">Post Your Property</h3>
             <p className="max-w-[16rem] text-xs text-brand-charcoal-soft">Reach thousands of potential buyers and tenants in Domlur.</p>
-            <Link to="/become-pm" className="mt-2 rounded-md bg-brand-navy px-5 py-2 text-sm font-bold text-white hover:bg-brand-navy-dark">
-              Post Now – It's Free!
-            </Link>
+            <Link to="/become-pm" className="mt-1 rounded-md bg-brand-navy px-5 py-2 text-sm font-bold text-white hover:bg-brand-navy-dark">Post Now</Link>
           </div>
         </div>
       </section>
 
-      {/* Localities */}
-      {topLocalities.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 pt-12">
-          <SectionHeader title="Browse by Locality" sub="Zero-brokerage verified flats, PGs & rooms" />
-          <div className="flex flex-wrap gap-2">
-            {topLocalities.map((loc) => (
-              <button
-                key={loc.id}
-                onClick={() => go(loc.name)}
-                className="rounded-full border border-brand-hairline bg-brand-surface px-4 py-2 text-sm font-medium text-brand-charcoal hover:border-brand-navy hover:text-brand-navy"
-              >
-                {loc.name} <span className="text-brand-muted">· {loc.listing_count}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Testimonials */}
-      {reviews && reviews.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 pt-12">
-          <SectionHeader title="What people say" />
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-            {reviews.slice(0, 3).map((review) => (
-              <div key={review.id} className="rounded-xl border border-brand-hairline bg-brand-surface p-5">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-navy-soft text-sm font-bold text-brand-navy">
-                    {review.author_name.charAt(0).toUpperCase()}
-                  </span>
-                  <div>
-                    <p className="text-sm font-bold text-brand-ink">{review.author_name}</p>
-                    <div className="flex text-brand-amber">
-                      {Array.from({ length: review.overall_rating }, (_, i) => (
-                        <Star key={i} className="h-3 w-3 fill-current" />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-3 text-sm text-brand-charcoal-soft">{review.body || 'Rated their experience highly.'}</p>
+      {/* Local updates */}
+      <section id="local-updates" className="mx-auto max-w-6xl scroll-mt-40 px-4 pt-10 sm:pt-12">
+        <SectionHeader title="Local Updates" link={{ to: '/#local-updates', label: 'View All Updates' }} />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+          {LOCAL_UPDATES.map((u) => (
+            <article key={u.id} className="overflow-hidden rounded-xl border border-brand-hairline bg-brand-surface shadow-sm transition hover:shadow-md">
+              <div className="relative aspect-[4/3] overflow-hidden bg-brand-canvas">
+                <img src={u.image} alt={u.imageAlt} loading="lazy" className="h-full w-full object-cover" />
+                <span className={`absolute left-2 top-2 rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-white ${UPDATE_BADGE[u.tag]}`}>{u.tag}</span>
               </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Local updates + sidebar ad */}
-      <section id="local-updates" className="mx-auto grid max-w-6xl scroll-mt-32 gap-6 px-4 pt-12 lg:grid-cols-[1fr_300px]">
-        <div>
-          <SectionHeader title="Local Updates" link={{ to: '/#local-updates', label: 'View All Updates' }} />
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {LOCAL_UPDATES.map((u) => {
-              return (
-                <article key={u.id} className="overflow-hidden rounded-xl border border-brand-hairline bg-brand-surface transition hover:shadow-md">
-                  <div className="relative aspect-[4/3] overflow-hidden bg-brand-canvas">
-                    <img src={u.image} alt={u.imageAlt} loading="lazy" className="h-full w-full object-cover" />
-                    <span className={`absolute left-2 top-2 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-white ${UPDATE_BADGE[u.tag]}`}>
-                      {u.tag}
-                    </span>
-                  </div>
-                  <div className="p-3">
-                    <h3 className="line-clamp-3 text-sm font-semibold text-brand-ink">{u.title}</h3>
-                    <p className="mt-2 text-xs text-brand-muted">{u.timeAgo}</p>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-[11px] text-brand-muted">
-            Photos: {LOCAL_UPDATES.map((u) => u.credit).join(' · ')} — via Wikimedia Commons.
-          </p>
+              <div className="p-3">
+                <h3 className="line-clamp-3 text-sm font-extrabold text-brand-ink">{u.title}</h3>
+                <p className="mt-2 flex items-center gap-1 text-xs text-brand-muted"><Clock className="h-3.5 w-3.5" aria-hidden /> {u.timeAgo}</p>
+              </div>
+            </article>
+          ))}
+          <article className="flex flex-col overflow-hidden rounded-xl border border-brand-amber/20 bg-brand-amber-soft shadow-sm max-md:col-span-2">
+            <div className="relative grid aspect-[4/3] place-items-center bg-gradient-to-br from-brand-navy-soft to-white text-brand-navy">
+              <Megaphone className="h-12 w-12 opacity-70" strokeWidth={1.4} aria-hidden />
+              <span className="absolute left-2 top-2 rounded bg-white px-1.5 py-0.5 text-[10px] font-extrabold text-brand-amber ring-1 ring-brand-amber/30">Advertise</span>
+            </div>
+            <div className="flex flex-1 flex-col p-3">
+              <h3 className="text-sm font-extrabold text-brand-ink">Your business here</h3>
+              <p className="mt-1 text-xs text-brand-charcoal-soft">Reach thousands of Domlur residents with a sponsored card.</p>
+              <a href="mailto:hello@domlur.com" className="mt-auto inline-flex w-fit items-center gap-1 pt-3 text-xs font-bold text-brand-amber hover:underline">
+                <span className="rounded-md bg-brand-amber px-3 py-1.5 text-white">Advertise With Us <ArrowRight className="inline h-3.5 w-3.5" aria-hidden /></span>
+              </a>
+            </div>
+          </article>
         </div>
-        <AdSpace label="Sidebar Ad Space" size="300 × 250" className="h-[250px] lg:mt-12" />
+        <p className="mt-3 text-[11px] text-brand-muted">Photos: {LOCAL_UPDATES.map((u) => u.credit).join(' · ')}, via Wikimedia Commons.</p>
       </section>
 
-      {/* Community — OLX-style category row: round icon + label, swipeable on phones */}
-      <section className="mx-auto max-w-6xl px-4 pt-12">
-        <SectionHeader title="Community" sub="Explore what's happening around Domlur" link={{ to: '/browse', label: 'View all' }} />
-        <div className="-mx-4 flex snap-x gap-5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-y-8 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+      {/* Community */}
+      <section id="community" className="mx-auto max-w-6xl scroll-mt-40 px-4 pt-10 sm:pt-12">
+        <SectionHeader title="Community" />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {COMMUNITY.map(({ label, sub, icon: Icon, bg, fg, to }) => (
-            <Link key={label} to={to} className="group flex w-24 shrink-0 snap-start flex-col items-center text-center sm:w-auto">
-              <span className={`flex h-20 w-20 items-center justify-center rounded-full ${bg} transition group-hover:scale-105 group-hover:bg-brand-amber-soft sm:h-24 sm:w-24`}>
-                <Icon className={`h-9 w-9 sm:h-10 sm:w-10 ${fg} transition-colors group-hover:text-brand-amber`} strokeWidth={1.75} />
-              </span>
-              <span className="mt-2.5 text-sm font-bold leading-tight text-brand-ink group-hover:text-brand-navy">{label}</span>
-              <span className="mt-0.5 text-xs text-brand-muted">{sub}</span>
+            <Link key={label} to={to} className={`group flex flex-col items-center rounded-xl ${bg} px-3 py-5 text-center transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand-navy`}>
+              <Icon className={`h-9 w-9 ${fg}`} strokeWidth={1.6} aria-hidden />
+              <span className="mt-2.5 text-sm font-extrabold leading-tight text-brand-ink">{label}</span>
+              <span className="mt-0.5 text-xs text-brand-charcoal-soft">{sub}</span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* CTA band */}
-      <section className="relative -mb-16 mt-14 overflow-hidden bg-brand-navy text-white">
-        <Skyline />
-        <div className="relative mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 px-4 py-10 md:flex-row md:items-center">
+      {/* Business CTA */}
+      <section className="relative mt-12 overflow-hidden bg-brand-navy text-white md:-mb-16">
+        <svg viewBox="0 0 600 160" preserveAspectRatio="xMaxYMax meet" className="absolute bottom-0 right-0 hidden h-full w-1/2 opacity-25 sm:block" aria-hidden>
+          <g fill="none" stroke="#fff" strokeWidth="2">
+            <path d="M330 160V70h40v90M370 160V30h50v130M420 160V80h35v80M455 160V50h45v110M500 160V95h40v65" />
+            <path d="M385 48h20M385 70h20M385 92h20M470 70h15M470 92h15M470 114h15M300 160h300" />
+          </g>
+        </svg>
+        <div className="relative mx-auto flex max-w-6xl flex-col items-start justify-between gap-5 px-4 py-9 md:flex-row md:items-center">
           <div>
-            <h2 className="text-2xl font-bold">Own a property in Domlur?</h2>
-            <p className="mt-1 text-sm text-white/80">Get discovered by thousands of local tenants and buyers.</p>
+            <h2 className="text-2xl font-extrabold">Own a business in Domlur?</h2>
+            <p className="mt-1 text-sm text-white/85">Get discovered by thousands of local customers.</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Link to="/become-pm" className="rounded-lg bg-white px-6 py-3 text-sm font-bold text-brand-navy hover:bg-brand-navy-soft">
-              Add Your Property
-            </Link>
-            <a href="mailto:hello@domlur.com" className="rounded-lg bg-brand-amber px-6 py-3 text-sm font-bold text-white hover:bg-brand-amber-dark">
-              Advertise With Us
-            </a>
+            <Link to={MARKETPLACE_ENABLED ? '/vendor' : '/become-pm'} className="rounded-lg bg-white px-6 py-3 text-sm font-bold text-brand-navy hover:bg-brand-navy-soft">Add Your Business</Link>
+            <a href="mailto:hello@domlur.com" className="rounded-lg bg-brand-amber px-6 py-3 text-sm font-bold text-white hover:bg-brand-amber-dark">Advertise With Us</a>
           </div>
         </div>
       </section>

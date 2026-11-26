@@ -48,7 +48,10 @@ class ModerationController extends Controller
     /** Every property regardless of status, filterable per PM — the pending queue above only ever shows one slice of this. */
     public function allListings(Request $request)
     {
-        $query = Listing::with(['locality', 'city', 'owner:id,name,phone'])
+        $query = Listing::with([
+            'locality', 'city', 'owner:id,name,phone',
+            'photos' => fn ($photos) => $photos->orderBy('id')->limit(1),
+        ])
             ->withCount('photos')
             ->orderBy('owner_id')
             ->latest();
@@ -82,6 +85,7 @@ class ModerationController extends Controller
             'bhk' => $l->bhk,
             'furnishing' => $l->furnishing,
             'photo_count' => $l->photos_count,
+            'photo_preview' => $l->photos->first()?->url(),
             'views' => $l->views,
             'posted_at' => $l->posted_at?->toIso8601String(),
             'bumped_at' => $l->bumped_at?->toIso8601String(),
@@ -164,6 +168,7 @@ class ModerationController extends Controller
             'phone' => 'sometimes|nullable|string|max:20',
         ]);
         $user->update($data);
+
         return ApiResponse::ok($user);
     }
 }

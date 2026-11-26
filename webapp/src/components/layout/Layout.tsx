@@ -21,7 +21,7 @@ export function Layout() {
   }, [pathname]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-brand-canvas">
+    <div className="flex min-h-screen flex-col bg-brand-canvas pb-16 lg:pb-0">
       {/* Keyboard users can jump past the header menus (whose dropdowns open on focus). */}
       <a
         href="#main-content"

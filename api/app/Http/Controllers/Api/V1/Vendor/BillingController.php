@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Vendor;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\BillingPresenter;
 use App\Models\MarketplaceOrder;
+use App\Models\MarketplacePlan;
 use App\Models\Vendor;
 use App\Services\Marketplace\Billing\BillingException;
 use App\Services\Marketplace\Billing\BillingOrderService;
@@ -23,14 +24,15 @@ class BillingController extends Controller
 
     public function show(Request $request, Vendor $vendor)
     {
-        $plan = $this->orders->plan('vendor');
+        // Null when staff have switched every vendor plan off: the plan state and payment history must still load.
+        $plan = $this->orders->defaultPlan('vendor');
         $latestEnd = $vendor->entitlements()->where('status', 'active')->max('ends_at');
 
         return ApiResponse::ok([
-            'plan' => BillingPresenter::plan($plan),
-            'plans' => \App\Models\MarketplacePlan::where('audience', 'vendor')->where('is_active', true)->orderBy('id')->get()->map(fn ($p) => BillingPresenter::plan($p))->values(),
+            'plan' => $plan ? BillingPresenter::plan($plan) : null,
+            'plans' => MarketplacePlan::where('audience', 'vendor')->where('is_active', true)->orderBy('id')->get()->map(fn ($p) => BillingPresenter::plan($p))->values(),
             'access' => $this->access->summary($vendor),
-            'renewal' => BillingPresenter::renewalPreview($plan, $latestEnd),
+            'renewal' => $plan ? BillingPresenter::renewalPreview($plan, $latestEnd) : null,
             'orders' => $vendor->orders()->with('plan')->latest('id')->limit(10)->get()->map(fn ($o) => BillingPresenter::order($o))->values(),
         ]);
     }

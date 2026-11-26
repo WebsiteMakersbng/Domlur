@@ -7,6 +7,7 @@ use App\Http\Resources\VendorPresenter;
 use App\Models\CatalogBanner;
 use App\Models\CatalogBannerRevision;
 use App\Models\Vendor;
+use App\Rules\BannerPlacement;
 use App\Rules\SafeBannerUrl;
 use App\Services\Audit\AuditLogger;
 use App\Services\Marketplace\QuotaException;
@@ -19,7 +20,6 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 
 /**
  * A vendor's own banner campaigns. Status: draft -> pending -> approved | rejected (staff);
@@ -386,7 +386,7 @@ class BannerController extends Controller
             'title' => [$req, 'string', 'min:3', 'max:120'],
             'alt_text' => [$req, 'string', 'min:5', 'max:200'],
             'target_url' => [$req, new SafeBannerUrl],
-            'placement' => ['sometimes', Rule::in($b['placements'])],
+            'placement' => ['sometimes', new BannerPlacement],
             'starts_at' => [$req, 'date'],
             'ends_at' => [$req, 'date'],
             'image' => [$creating ? 'required' : 'sometimes', 'file', 'mimes:jpg,jpeg,png,webp', 'max:'.$b['max_kb'],

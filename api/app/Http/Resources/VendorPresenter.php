@@ -6,6 +6,8 @@ use App\Models\CatalogBanner;
 use App\Models\CatalogListing;
 use App\Models\Vendor;
 use App\Services\Marketplace\ContactLeakDetector;
+use App\Support\Catalog\ListingPhoto;
+use App\Support\Catalog\ListingVideo;
 
 /**
  * Presenters for the vendor portal and the staff queues. Like CatalogPresenter, every
@@ -40,7 +42,7 @@ class VendorPresenter
         return $out;
     }
 
-    public static function listing(CatalogListing $l, bool $withFlags = false): array
+    public static function listing(CatalogListing $l, bool $withFlags = false, bool $staff = false): array
     {
         $out = [
             'id' => $l->id,
@@ -50,16 +52,34 @@ class VendorPresenter
             'description' => $l->description,
             'category' => $l->relationLoaded('category') && $l->category ? ['slug' => $l->category->slug, 'name' => $l->category->name] : null,
             'locality_id' => $l->locality_id,
+            // The exact pin, for the owner and staff only (the public sees an approximate area, see CatalogPresenter).
+            'lat' => $l->lat,
+            'lng' => $l->lng,
             'attributes' => $l->attributes ?? (object) [],
+            'photo_url' => ListingPhoto::url(
+                $staff ? "/admin/marketplace/listings/{$l->id}/photo" : "/vendor/businesses/{$l->vendor_id}/listings/{$l->id}/photo",
+                $l->photo_path,
+            ),
+            'video_url' => ListingVideo::url(
+                $staff ? "/admin/marketplace/listings/{$l->id}/video" : "/vendor/businesses/{$l->vendor_id}/listings/{$l->id}/video",
+                $l->video_path,
+            ),
+            'photo_urls' => ListingPhoto::urls(
+                $staff ? "/admin/marketplace/listings/{$l->id}/photo" : "/vendor/businesses/{$l->vendor_id}/listings/{$l->id}/photo",
+                $l->photoGallery(),
+            ),
             'status' => $l->status,
             'review_reason' => $l->review_reason,
             'submitted_at' => $l->submitted_at?->toIso8601String(),
             'published_at' => $l->published_at?->toIso8601String(),
             'has_pending_revision' => $l->relationLoaded('revisions') ? $l->revisions->where('status', 'pending')->isNotEmpty() : null,
+            // Why staff turned down the latest change to a live listing (the live version stays as it was).
+            'revision_review_reason' => $l->relationLoaded('revisions') && $l->status === 'published'
+                && ($latest = $l->revisions->sortByDesc('id')->first()) && $latest->status === 'rejected' ? $latest->review_reason : null,
             'paused' => $l->status === 'paused' ? ['reason' => $l->pause_reason, 'at' => $l->paused_at?->toIso8601String(), 'edited' => (bool) $l->edited_while_paused] : null,
         ];
         if ($withFlags) {
-            $out['flags'] = ContactLeakDetector::scan($l->title, $l->summary, $l->description);
+            $out['flags'] = ContactLeakDetector::scan($l->title, $l->summary, $l->description, $l->attributes);
         }
 
         return $out;

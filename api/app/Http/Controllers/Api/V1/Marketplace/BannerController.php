@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Marketplace;
 
 use App\Http\Controllers\Controller;
 use App\Models\CatalogBanner;
+use App\Rules\BannerPlacement;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -17,7 +18,7 @@ class BannerController extends Controller
 {
     public function index(Request $request)
     {
-        $placement = in_array($request->input('placement'), config('marketplace.banners.placements'), true) ? $request->input('placement') : CatalogBanner::PLACEMENT_HOME_TOP;
+        $placement = BannerPlacement::isValid($request->input('placement')) ? $request->input('placement') : CatalogBanner::PLACEMENT_HOME_TOP;
 
         $banners = CatalogBanner::showable()->with('vendor')->where('placement', $placement)->orderBy('starts_at')->limit(3)->get();
 

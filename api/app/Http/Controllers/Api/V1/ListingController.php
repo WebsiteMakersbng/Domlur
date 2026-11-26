@@ -338,6 +338,25 @@ class ListingController extends Controller
         return ApiResponse::ok(['restored' => true]);
     }
 
+    public function showPhoto(Request $request, Listing $listing, ListingPhoto $photo)
+    {
+        abort_unless(\App\Policies\ListingPolicy::canView($request->user('sanctum'), $listing), 404);
+
+        // Uploaded files have server-generated names. CDN photos keep their
+        // original URLs and never go through this local-file response.
+        abort_unless(preg_match('/\Alistings\/[A-Za-z0-9][A-Za-z0-9._-]*\z/', $photo->path), 404);
+        $disk = \Storage::disk('public');
+        abort_unless($disk->exists($photo->path), 404);
+        $mime = $disk->mimeType($photo->path);
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp', 'image/x-ms-bmp'], true), 404);
+
+        return $disk->response($photo->path, null, [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     /** Photo records with their real ids — ListingResource's `photos` is a plain string[] used everywhere else, so this is separate, just for the manage-photos view. */
     public function photos(Request $request, Listing $listing)
     {
@@ -345,7 +364,7 @@ class ListingController extends Controller
 
         return ApiResponse::ok($listing->photos()->orderBy('sort_order')->get()->map(fn (ListingPhoto $p) => [
             'id' => $p->id,
-            'path' => str_starts_with($p->path, 'http') ? $p->path : \Storage::url($p->path),
+            'path' => $p->url(),
         ]));
     }
 
@@ -360,7 +379,7 @@ class ListingController extends Controller
         $path = $data['photo']->store('listings', 'public');
         $photo = $listing->photos()->create(['path' => $path, 'sort_order' => $sortOrder]);
 
-        return ApiResponse::ok(['id' => $photo->id, 'path' => \Storage::url($photo->path)], status: 201);
+        return ApiResponse::ok(['id' => $photo->id, 'path' => $photo->url()], status: 201);
     }
 
     public function removePhoto(Request $request, ListingPhoto $listingPhoto)

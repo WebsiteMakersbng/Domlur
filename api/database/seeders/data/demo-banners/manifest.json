@@ -1,0 +1,410 @@
+[
+  {
+    "file": "browse-top-1.jpg",
+    "key": "browse-top",
+    "placement": "browse_top",
+    "advertiser": "Sample Sponsor: Properties",
+    "title": "Find your next home in Domlur",
+    "alt": "Find your next home in Domlur. Verified flats and rooms · Zero brokerage. Sample ad."
+  },
+  {
+    "file": "browse-top-2.jpg",
+    "key": "browse-top",
+    "placement": "browse_top",
+    "advertiser": "Sample Sponsor: Properties",
+    "title": "Move-in ready 2 BHKs near the flyover",
+    "alt": "Move-in ready 2 BHKs near the flyover. Semi-furnished · Family friendly. Sample ad."
+  },
+  {
+    "file": "browse-top-3.jpg",
+    "key": "browse-top",
+    "placement": "browse_top",
+    "advertiser": "Sample Sponsor: Properties",
+    "title": "Moving house? Book packers in 2 minutes",
+    "alt": "Moving house? Book packers in 2 minutes. Insured moves across Bengaluru. Sample ad."
+  },
+  {
+    "file": "cat-pg-rentals-1.jpg",
+    "key": "cat-pg-rentals",
+    "placement": "cat:pg-rentals",
+    "advertiser": "Sample Sponsor: PGs and Hostels",
+    "title": "PGs with meals from ₹8,000",
+    "alt": "PGs with meals from ₹8,000. Twin and triple sharing · Domlur and Indiranagar. Sample ad."
+  },
+  {
+    "file": "cat-pg-rentals-2.jpg",
+    "key": "cat-pg-rentals",
+    "placement": "cat:pg-rentals",
+    "advertiser": "Sample Sponsor: PGs and Hostels",
+    "title": "Ladies hostel, 5 minutes from the metro",
+    "alt": "Ladies hostel, 5 minutes from the metro. CCTV · Warden on site · Laundry. Sample ad."
+  },
+  {
+    "file": "cat-pg-rentals-3.jpg",
+    "key": "cat-pg-rentals",
+    "placement": "cat:pg-rentals",
+    "advertiser": "Sample Sponsor: PGs and Hostels",
+    "title": "Co-living that feels like home",
+    "alt": "Co-living that feels like home. Wi-Fi, housekeeping and community events. Sample ad."
+  },
+  {
+    "file": "cat-real-estate-1.jpg",
+    "key": "cat-real-estate",
+    "placement": "cat:real-estate",
+    "advertiser": "Sample Sponsor: Real Estate",
+    "title": "Own a home in Domlur",
+    "alt": "Own a home in Domlur. 2 and 3 BHK apartments · Ready to move. Sample ad."
+  },
+  {
+    "file": "cat-real-estate-2.jpg",
+    "key": "cat-real-estate",
+    "placement": "cat:real-estate",
+    "advertiser": "Sample Sponsor: Real Estate",
+    "title": "Office space for growing teams",
+    "alt": "Office space for growing teams. Furnished · 24x7 access · Parking. Sample ad."
+  },
+  {
+    "file": "cat-real-estate-3.jpg",
+    "key": "cat-real-estate",
+    "placement": "cat:real-estate",
+    "advertiser": "Sample Sponsor: Real Estate",
+    "title": "Plots with clear titles",
+    "alt": "Plots with clear titles. Documentation support included. Sample ad."
+  },
+  {
+    "file": "cat-restaurants-1.jpg",
+    "key": "cat-restaurants",
+    "placement": "cat:restaurants",
+    "advertiser": "Sample Sponsor: Restaurants",
+    "title": "Unlimited South Indian meals",
+    "alt": "Unlimited South Indian meals. Fresh every day · From ₹199. Sample ad."
+  },
+  {
+    "file": "cat-restaurants-2.jpg",
+    "key": "cat-restaurants",
+    "placement": "cat:restaurants",
+    "advertiser": "Sample Sponsor: Restaurants",
+    "title": "Weekend brunch with family tables",
+    "alt": "Weekend brunch with family tables. Reserve a table in Domlur. Sample ad."
+  },
+  {
+    "file": "cat-restaurants-3.jpg",
+    "key": "cat-restaurants",
+    "placement": "cat:restaurants",
+    "advertiser": "Sample Sponsor: Restaurants",
+    "title": "Order in with no delivery fee",
+    "alt": "Order in with no delivery fee. On your first 3 orders. Sample ad."
+  },
+  {
+    "file": "cat-clinics-hospitals-1.jpg",
+    "key": "cat-clinics-hospitals",
+    "placement": "cat:clinics-hospitals",
+    "advertiser": "Sample Sponsor: Clinics and Hospitals",
+    "title": "Family doctor, same-day visits",
+    "alt": "Family doctor, same-day visits. Book a slot online in seconds. Sample ad."
+  },
+  {
+    "file": "cat-clinics-hospitals-2.jpg",
+    "key": "cat-clinics-hospitals",
+    "placement": "cat:clinics-hospitals",
+    "advertiser": "Sample Sponsor: Clinics and Hospitals",
+    "title": "A healthy smile this month",
+    "alt": "A healthy smile this month. Dental check-up and cleaning from ₹499. Sample ad."
+  },
+  {
+    "file": "cat-clinics-hospitals-3.jpg",
+    "key": "cat-clinics-hospitals",
+    "placement": "cat:clinics-hospitals",
+    "advertiser": "Sample Sponsor: Clinics and Hospitals",
+    "title": "24x7 emergency care nearby",
+    "alt": "24x7 emergency care nearby. Ambulance and ICU on call. Sample ad."
+  },
+  {
+    "file": "cat-gyms-fitness-1.jpg",
+    "key": "cat-gyms-fitness",
+    "placement": "cat:gyms-fitness",
+    "advertiser": "Sample Sponsor: Gyms and Fitness",
+    "title": "Join this month, get a free trial week",
+    "alt": "Join this month, get a free trial week. Strength, cardio and trainers. Sample ad."
+  },
+  {
+    "file": "cat-gyms-fitness-2.jpg",
+    "key": "cat-gyms-fitness",
+    "placement": "cat:gyms-fitness",
+    "advertiser": "Sample Sponsor: Gyms and Fitness",
+    "title": "Morning yoga, evening calm",
+    "alt": "Morning yoga, evening calm. Batches for every level. Sample ad."
+  },
+  {
+    "file": "cat-gyms-fitness-3.jpg",
+    "key": "cat-gyms-fitness",
+    "placement": "cat:gyms-fitness",
+    "advertiser": "Sample Sponsor: Gyms and Fitness",
+    "title": "Dance, Zumba and HIIT classes",
+    "alt": "Dance, Zumba and HIIT classes. Try your first class free. Sample ad."
+  },
+  {
+    "file": "cat-grocery-stores-1.jpg",
+    "key": "cat-grocery-stores",
+    "placement": "cat:grocery-stores",
+    "advertiser": "Sample Sponsor: Grocery Stores",
+    "title": "Fresh fruits and vegetables at your door",
+    "alt": "Fresh fruits and vegetables at your door. Delivery within 60 minutes. Sample ad."
+  },
+  {
+    "file": "cat-grocery-stores-2.jpg",
+    "key": "cat-grocery-stores",
+    "placement": "cat:grocery-stores",
+    "advertiser": "Sample Sponsor: Grocery Stores",
+    "title": "Organic staples, honest prices",
+    "alt": "Organic staples, honest prices. Pulses, millets and cold-pressed oils. Sample ad."
+  },
+  {
+    "file": "cat-grocery-stores-3.jpg",
+    "key": "cat-grocery-stores",
+    "placement": "cat:grocery-stores",
+    "advertiser": "Sample Sponsor: Grocery Stores",
+    "title": "Monthly grocery plan, save up to 15%",
+    "alt": "Monthly grocery plan, save up to 15%. Free home delivery. Sample ad."
+  },
+  {
+    "file": "cat-salons-spas-1.jpg",
+    "key": "cat-salons-spas",
+    "placement": "cat:salons-spas",
+    "advertiser": "Sample Sponsor: Salons and Spas",
+    "title": "Haircut and styling combo",
+    "alt": "Haircut and styling combo. Walk-ins welcome · ₹399. Sample ad."
+  },
+  {
+    "file": "cat-salons-spas-2.jpg",
+    "key": "cat-salons-spas",
+    "placement": "cat:salons-spas",
+    "advertiser": "Sample Sponsor: Salons and Spas",
+    "title": "Relax with a 60-minute massage",
+    "alt": "Relax with a 60-minute massage. Book a spa session this week. Sample ad."
+  },
+  {
+    "file": "cat-salons-spas-3.jpg",
+    "key": "cat-salons-spas",
+    "placement": "cat:salons-spas",
+    "advertiser": "Sample Sponsor: Salons and Spas",
+    "title": "Bridal and party makeup",
+    "alt": "Bridal and party makeup. Free consultation with a stylist. Sample ad."
+  },
+  {
+    "file": "cat-home-services-1.jpg",
+    "key": "cat-home-services",
+    "placement": "cat:home-services",
+    "advertiser": "Sample Sponsor: Home Services",
+    "title": "Home deep cleaning from ₹1,499",
+    "alt": "Home deep cleaning from ₹1,499. Trained, background-checked staff. Sample ad."
+  },
+  {
+    "file": "cat-home-services-2.jpg",
+    "key": "cat-home-services",
+    "placement": "cat:home-services",
+    "advertiser": "Sample Sponsor: Home Services",
+    "title": "AC service and repair",
+    "alt": "AC service and repair. Same-day visits · 30-day warranty. Sample ad."
+  },
+  {
+    "file": "cat-home-services-3.jpg",
+    "key": "cat-home-services",
+    "placement": "cat:home-services",
+    "advertiser": "Sample Sponsor: Home Services",
+    "title": "Plumber or electrician in 60 minutes",
+    "alt": "Plumber or electrician in 60 minutes. Clear pricing before work starts. Sample ad."
+  },
+  {
+    "file": "cat-mobiles-electronics-1.jpg",
+    "key": "cat-mobiles-electronics",
+    "placement": "cat:mobiles-electronics",
+    "advertiser": "Sample Sponsor: Mobiles and Electronics",
+    "title": "Sell your old phone for the best price",
+    "alt": "Sell your old phone for the best price. Instant quote · Free pickup. Sample ad."
+  },
+  {
+    "file": "cat-mobiles-electronics-2.jpg",
+    "key": "cat-mobiles-electronics",
+    "placement": "cat:mobiles-electronics",
+    "advertiser": "Sample Sponsor: Mobiles and Electronics",
+    "title": "Refurbished laptops with warranty",
+    "alt": "Refurbished laptops with warranty. Tested and covered for 6 months. Sample ad."
+  },
+  {
+    "file": "cat-mobiles-electronics-3.jpg",
+    "key": "cat-mobiles-electronics",
+    "placement": "cat:mobiles-electronics",
+    "advertiser": "Sample Sponsor: Mobiles and Electronics",
+    "title": "Rent a TV or washing machine",
+    "alt": "Rent a TV or washing machine. Monthly plans · Free installation. Sample ad."
+  },
+  {
+    "file": "cat-vehicles-1.jpg",
+    "key": "cat-vehicles",
+    "placement": "cat:vehicles",
+    "advertiser": "Sample Sponsor: Vehicles",
+    "title": "Certified pre-owned cars",
+    "alt": "Certified pre-owned cars. Inspected · Easy paperwork. Sample ad."
+  },
+  {
+    "file": "cat-vehicles-2.jpg",
+    "key": "cat-vehicles",
+    "placement": "cat:vehicles",
+    "advertiser": "Sample Sponsor: Vehicles",
+    "title": "Electric scooters, low running cost",
+    "alt": "Electric scooters, low running cost. Book a test ride this weekend. Sample ad."
+  },
+  {
+    "file": "cat-vehicles-3.jpg",
+    "key": "cat-vehicles",
+    "placement": "cat:vehicles",
+    "advertiser": "Sample Sponsor: Vehicles",
+    "title": "Rent a bike by the month",
+    "alt": "Rent a bike by the month. Helmet included · Flexible plans. Sample ad."
+  },
+  {
+    "file": "cat-home-furniture-1.jpg",
+    "key": "cat-home-furniture",
+    "placement": "cat:home-furniture",
+    "advertiser": "Sample Sponsor: Home and Furniture",
+    "title": "Furnish your flat from ₹9,999",
+    "alt": "Furnish your flat from ₹9,999. Beds, sofas and wardrobes. Sample ad."
+  },
+  {
+    "file": "cat-home-furniture-2.jpg",
+    "key": "cat-home-furniture",
+    "placement": "cat:home-furniture",
+    "advertiser": "Sample Sponsor: Home and Furniture",
+    "title": "Rent furniture, move freely",
+    "alt": "Rent furniture, move freely. Monthly plans · Free delivery. Sample ad."
+  },
+  {
+    "file": "cat-home-furniture-3.jpg",
+    "key": "cat-home-furniture",
+    "placement": "cat:home-furniture",
+    "advertiser": "Sample Sponsor: Home and Furniture",
+    "title": "Pre-loved furniture in great condition",
+    "alt": "Pre-loved furniture in great condition. Buy and sell locally. Sample ad."
+  },
+  {
+    "file": "cat-jobs-1.jpg",
+    "key": "cat-jobs",
+    "placement": "cat:jobs",
+    "advertiser": "Sample Sponsor: Jobs",
+    "title": "Hiring near you, apply in minutes",
+    "alt": "Hiring near you, apply in minutes. Full-time and part-time roles. Sample ad."
+  },
+  {
+    "file": "cat-jobs-2.jpg",
+    "key": "cat-jobs",
+    "placement": "cat:jobs",
+    "advertiser": "Sample Sponsor: Jobs",
+    "title": "Delivery partners wanted",
+    "alt": "Delivery partners wanted. Weekly payouts · Flexible shifts. Sample ad."
+  },
+  {
+    "file": "cat-jobs-3.jpg",
+    "key": "cat-jobs",
+    "placement": "cat:jobs",
+    "advertiser": "Sample Sponsor: Jobs",
+    "title": "Post a job for free",
+    "alt": "Post a job for free. Reach local candidates today. Sample ad."
+  },
+  {
+    "file": "cat-fashion-beauty-1.jpg",
+    "key": "cat-fashion-beauty",
+    "placement": "cat:fashion-beauty",
+    "advertiser": "Sample Sponsor: Fashion and Beauty",
+    "title": "The festive collection is here",
+    "alt": "The festive collection is here. Sarees, kurtas and more. Sample ad."
+  },
+  {
+    "file": "cat-fashion-beauty-2.jpg",
+    "key": "cat-fashion-beauty",
+    "placement": "cat:fashion-beauty",
+    "advertiser": "Sample Sponsor: Fashion and Beauty",
+    "title": "Footwear and bags, up to 30% off",
+    "alt": "Footwear and bags, up to 30% off. This week only. Sample ad."
+  },
+  {
+    "file": "cat-fashion-beauty-3.jpg",
+    "key": "cat-fashion-beauty",
+    "placement": "cat:fashion-beauty",
+    "advertiser": "Sample Sponsor: Fashion and Beauty",
+    "title": "Grooming essentials",
+    "alt": "Grooming essentials. Skin, hair and beard care. Sample ad."
+  },
+  {
+    "file": "cat-pets-1.jpg",
+    "key": "cat-pets",
+    "placement": "cat:pets",
+    "advertiser": "Sample Sponsor: Pets",
+    "title": "Adopt, don’t shop",
+    "alt": "Adopt, don’t shop. Meet kittens and puppies near you. Sample ad."
+  },
+  {
+    "file": "cat-pets-2.jpg",
+    "key": "cat-pets",
+    "placement": "cat:pets",
+    "advertiser": "Sample Sponsor: Pets",
+    "title": "Home grooming for dogs and cats",
+    "alt": "Home grooming for dogs and cats. Book a visit in Domlur. Sample ad."
+  },
+  {
+    "file": "cat-pets-3.jpg",
+    "key": "cat-pets",
+    "placement": "cat:pets",
+    "advertiser": "Sample Sponsor: Pets",
+    "title": "Vet care and boarding",
+    "alt": "Vet care and boarding. Trusted by Domlur pet parents. Sample ad."
+  },
+  {
+    "file": "cat-agriculture-farming-1.jpg",
+    "key": "cat-agriculture-farming",
+    "placement": "cat:agriculture-farming",
+    "advertiser": "Sample Sponsor: Agriculture and Farming",
+    "title": "Weekly organic vegetable box",
+    "alt": "Weekly organic vegetable box. From farms around Bengaluru. Sample ad."
+  },
+  {
+    "file": "cat-agriculture-farming-2.jpg",
+    "key": "cat-agriculture-farming",
+    "placement": "cat:agriculture-farming",
+    "advertiser": "Sample Sponsor: Agriculture and Farming",
+    "title": "Start a terrace garden",
+    "alt": "Start a terrace garden. Grow bags, soil and drip kits. Sample ad."
+  },
+  {
+    "file": "cat-agriculture-farming-3.jpg",
+    "key": "cat-agriculture-farming",
+    "placement": "cat:agriculture-farming",
+    "advertiser": "Sample Sponsor: Agriculture and Farming",
+    "title": "Plants and seeds, delivered",
+    "alt": "Plants and seeds, delivered. Easy-care picks for beginners. Sample ad."
+  },
+  {
+    "file": "home-hero-1.jpg",
+    "key": "home-hero",
+    "placement": "home_hero",
+    "advertiser": "Sample Sponsor: Home Page",
+    "title": "Explore furnished stays in Domlur",
+    "alt": "Explore furnished stays in Domlur. Well-located, move-in ready homes for professionals. Sample ad."
+  },
+  {
+    "file": "home-hero-2.jpg",
+    "key": "home-hero",
+    "placement": "home_hero",
+    "advertiser": "Sample Sponsor: Home Page",
+    "title": "Verified owners, zero brokerage in Domlur",
+    "alt": "Verified owners, zero brokerage in Domlur. Find flats and PGs and talk to owners directly. Sample ad."
+  },
+  {
+    "file": "home-hero-3.jpg",
+    "key": "home-hero",
+    "placement": "home_hero",
+    "advertiser": "Sample Sponsor: Home Page",
+    "title": "Co-living that feels like home in Domlur",
+    "alt": "Co-living that feels like home in Domlur. Meals, Wi-Fi and housekeeping, all included. Sample ad."
+  }
+]

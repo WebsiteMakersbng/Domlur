@@ -22,19 +22,25 @@ class VendorReviewController extends Controller
 {
     use Concerns;
 
-    public function __construct(private EntitlementService $entitlements, private AuditLogger $audit)
-    {
-    }
+    public function __construct(private EntitlementService $entitlements, private AuditLogger $audit) {}
 
     public function index(Request $request)
     {
         $q = Vendor::query()->with(['category', 'locality']);
+        $request->validate([
+            'status' => ['nullable', 'string', 'in:'.implode(',', [Vendor::DRAFT, Vendor::SUBMITTED, Vendor::VERIFIED, Vendor::REJECTED, Vendor::SUSPENDED])],
+            'category' => ['nullable', 'string', 'max:100'],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
         if ($request->filled('status')) {
             $q->where('status', $request->string('status'));
         }
+        if ($request->filled('category')) {
+            $q->whereHas('category', fn ($c) => $c->where('slug', $request->string('category')));
+        }
         if ($request->filled('q')) {
             $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($request->string('q'))).'%';
-            $q->whereRaw("name LIKE ? ESCAPE '!'", [$like]);
+            $q->where(fn ($w) => $w->whereRaw("vendors.name LIKE ? ESCAPE '!'", [$like])->orWhereRaw("vendors.slug LIKE ? ESCAPE '!'", [$like]));
         }
         // Oldest waiting first: the queue is worked in submission order.
         $q->orderByRaw('COALESCE(submitted_at, created_at) ASC');
@@ -179,5 +185,54 @@ class VendorReviewController extends Controller
         $this->notifyMembers($vendor, 'Business reinstated', "{$vendor->name} is active again.");
 
         return ApiResponse::ok(VendorPresenter::vendor($vendor->fresh(['category', 'locality'])));
+    }
+
+    /** Staff edit of the public profile (vendors.review). Written straight to the live profile and audited with before/after. */
+    public function update(Request $request, Vendor $vendor)
+    {
+        if ($r = $this->conflictOfInterest($request, $vendor)) {
+            return $r;
+        }
+        $data = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+        $reason = $data['reason'];
+        unset($data['reason']);
+        $before = $vendor->only(array_keys($data));
+        $vendor->fill($data);
+        $changed = array_keys($vendor->getDirty());
+        if ($changed) {
+            $vendor->save();
+            $this->audit->log('marketplace.vendor_edited', $request->user(), $vendor, ['fields' => $changed, 'before' => $before, 'reason' => $reason]);
+            $this->notifyMembers($vendor, 'Business details updated', "Staff updated your business details: {$reason}");
+        }
+
+        return ApiResponse::ok(VendorPresenter::vendor($vendor->fresh(['category', 'locality'])));
+    }
+
+    /**
+     * Safe delete (vendors.suspend). Only a business with nothing to lose can be removed: no listings, banners or
+     * orders and not currently live. Anything with history must be suspended instead.
+     */
+    public function destroy(Request $request, Vendor $vendor)
+    {
+        if ($r = $this->conflictOfInterest($request, $vendor)) {
+            return $r;
+        }
+        $reason = $this->reason($request);
+        if (in_array($vendor->status, [Vendor::VERIFIED, Vendor::SUSPENDED], true)) {
+            return $this->invalidState('A verified or suspended business cannot be deleted. Reject it or leave it suspended.');
+        }
+        $blockers = ['listings' => $vendor->listings()->count(), 'banners' => $vendor->banners()->count(), 'orders' => $vendor->orders()->count()];
+        if (array_sum($blockers) > 0) {
+            return ApiResponse::error('has_history', 'This business has listings, banners or payments on record, so it cannot be deleted. Suspend it instead.', 409, ['blockers' => $blockers]);
+        }
+        $this->notifyMembers($vendor->loadMissing('members'), 'Business removed', "{$vendor->name} was removed: {$reason}");
+        $this->audit->log('marketplace.vendor_deleted', $request->user(), $vendor, ['name' => $vendor->name, 'status' => $vendor->status, 'reason' => $reason]);
+        $vendor->delete();
+
+        return ApiResponse::ok(['id' => $vendor->id, 'deleted' => true]);
     }
 }

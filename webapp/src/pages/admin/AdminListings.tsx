@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/api/admin';
-import { formatRupees } from '@/lib/format';
+import { PropertyPhoto } from '@/components/listing/PropertyPhoto';
+import { formatRupees, isVideoUrl } from '@/lib/format';
 
 const STATUS_COLORS: Record<string, string> = {
   pending: 'bg-brand-amber-soft text-brand-amber-dark',
@@ -158,7 +159,7 @@ export function AdminListings() {
                 <option value="pg">PG</option>
                 <option value="building">Building</option>
               </select>
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-brand-hairline px-3 py-1.5 text-sm">
+              <select aria-label="Filter by listing status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-brand-hairline px-3 py-1.5 text-sm">
                 <option value="">All statuses</option>
                 <option value="pending">Pending</option>
                 <option value="approved">Approved</option>
@@ -171,23 +172,30 @@ export function AdminListings() {
           <div className="space-y-2">
             {detailListings?.map((l) => (
               <div key={l.id} className="rounded-xl border border-brand-hairline bg-brand-surface p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${TYPE_COLORS[l.type] ?? ''}`}>
-                        {TYPE_LABELS[l.type] ?? l.type}
-                      </span>
-                      <Link to={`/listings/${l.id}`} className="font-semibold text-brand-ink hover:underline">
-                        {l.title}
-                      </Link>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {l.photo_preview && (isVideoUrl(l.photo_preview) ? (
+                      <video src={l.photo_preview} aria-label={`Video for ${l.title}`} muted playsInline controls preload="none" className="h-16 w-20 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <PropertyPhoto src={l.photo_preview} alt={`Photo for ${l.title}`} protectedPreview={l.status !== 'approved'} lazy className="h-16 w-20 shrink-0 rounded-lg object-cover" />
+                    ))}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${TYPE_COLORS[l.type] ?? ''}`}>
+                          {TYPE_LABELS[l.type] ?? l.type}
+                        </span>
+                        <Link to={`/listings/${l.id}`} className="font-semibold text-brand-ink hover:underline">
+                          {l.title}
+                        </Link>
+                      </div>
+                      <p className="text-sm text-brand-muted">
+                        {l.owner?.name} · {l.locality}, {l.city} · {formatRupees(l.rent)}/month
+                        {l.bhk ? ` · ${l.bhk} BHK` : ''} · {l.photo_count} photo{l.photo_count === 1 ? '' : 's'} · {l.views} views
+                      </p>
+                      <p className="text-xs text-brand-muted">
+                        Posted {l.posted_at ? new Date(l.posted_at).toLocaleDateString() : '—'}
+                      </p>
                     </div>
-                    <p className="text-sm text-brand-muted">
-                      {l.owner?.name} · {l.locality}, {l.city} · {formatRupees(l.rent)}/month
-                      {l.bhk ? ` · ${l.bhk} BHK` : ''} · {l.photo_count} photo{l.photo_count === 1 ? '' : 's'} · {l.views} views
-                    </p>
-                    <p className="text-xs text-brand-muted">
-                      Posted {l.posted_at ? new Date(l.posted_at).toLocaleDateString() : '—'}
-                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className={`rounded-full px-3 py-1 text-xs font-bold capitalize ${STATUS_COLORS[l.status]}`}>{l.status}</span>

@@ -51,6 +51,9 @@ class AuthController extends Controller
         }
 
         $isNew = ! $user;
+        if ($user && $user->status === 'suspended') {
+            return ApiResponse::error('account_suspended', 'This account has been suspended.', 403);
+        }
 
         if ($user) {
             $user->fill([
@@ -134,6 +137,9 @@ class AuthController extends Controller
         }
 
         $user = User::where('phone', $phone)->first();
+        if ($user && $user->status === 'suspended') {
+            return ApiResponse::error('account_suspended', 'This account has been suspended.', 403);
+        }
         if ($user) {
             if (! $user->phone_verified_at) {
                 $user->forceFill(['phone_verified_at' => now()])->save();
@@ -208,6 +214,9 @@ class AuthController extends Controller
         }
 
         $user = User::where('phone', $phone)->first();
+        if ($user && $user->status === 'suspended') {
+            return ApiResponse::error('account_suspended', 'This account has been suspended.', 403);
+        }
         if (! $user) {
             $user = User::create([
                 'name' => $data['name'],

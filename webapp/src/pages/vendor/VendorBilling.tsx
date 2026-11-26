@@ -79,7 +79,7 @@ export function VendorBilling() {
       <PlanChangeCard vendorId={vendor.id} isOwner={vendor.role === 'owner'} />
 
       <Card title="Renew or start a plan">
-        {plans.length > 1 && (
+        {plan && plans.length > 1 && (
           <fieldset className="mb-3">
             <legend className="text-xs font-bold text-brand-charcoal">Choose a plan</legend>
             <div className="mt-1 flex flex-wrap gap-2">
@@ -95,14 +95,18 @@ export function VendorBilling() {
             )}
           </fieldset>
         )}
-        <p className="text-sm text-brand-charcoal">{plan.name}: <strong>{plan.price}</strong> for {plan.duration_days} days · {plan.allowances.active_listings} live services and {plan.allowances.active_banners} banner.</p>
-        {access.state === 'active' && renewal.extends_existing_expiry && (
+        {plan ? (
+          <p className="text-sm text-brand-charcoal">{plan.name}: <strong>{plan.price}</strong> for {plan.duration_days} days · {plan.allowances.active_listings} live services and {plan.allowances.active_banners} banner.</p>
+        ) : (
+          <Notice tone="navy">Plans are not on sale right now. Please check back later.</Notice>
+        )}
+        {plan && access.state === 'active' && renewal?.extends_existing_expiry && (
           <p className="mt-1 text-xs text-brand-muted">Renewing now adds {plan.duration_days} days after your current expiry: the new period would end {fmtDate(renewal.new_expires_at)}.</p>
         )}
         {!isOwner && <div className="mt-3"><Notice tone="navy">Only the business owner can buy or renew a plan.</Notice></div>}
         {isOwner && suspended && <div className="mt-3"><Notice tone="red" title="Business suspended">Plans cannot be bought while a business is suspended.</Notice></div>}
         {isOwner && !suspended && !verified && <div className="mt-3"><Notice tone="amber" title="Verification needed">Your business must be verified before you can buy a plan.</Notice></div>}
-        {isOwner && verified && (
+        {isOwner && verified && plan && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <button type="button" className={BTN_ORANGE} disabled={start.isPending || (order !== null && order.status !== 'paid' && order.status !== 'failed')} onClick={() => { if (startInFlight.current) return; startInFlight.current = true; start.mutate(undefined, { onSettled: () => { startInFlight.current = false; } }); }}>{start.isPending ? 'Starting…' : cta}</button>
             {resumable && !order && <button type="button" className={BTN_GHOST} onClick={() => setOrder(resumable)}>Continue payment of {resumable.amount}</button>}

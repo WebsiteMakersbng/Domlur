@@ -39,6 +39,8 @@ export function VendorOverview() {
     <div className="space-y-5">
       {v.status === 'suspended' && <Notice tone="red" title="This business is suspended">{v.status_reason ?? 'Contact support.'} Your public content is hidden and the portal is read-only.</Notice>}
       {v.status === 'rejected' && <Notice tone="red" title="Verification was not approved">{v.status_reason} Update your profile and submit again.</Notice>}
+      {v.status === 'draft' && <Notice tone="navy" title="Finish setting up">Complete your business profile and submit it for verification. Your services stay private until then.</Notice>}
+      {(lc.rejected ?? 0) > 0 && <Notice tone="red" title={`${lc.rejected} service${lc.rejected === 1 ? '' : 's'} need${lc.rejected === 1 ? 's' : ''} changes`}>A reviewer left a note. <Link to="/vendor/services" className="font-semibold underline">Open My Services</Link> to fix and resubmit.</Notice>}
       {v.status === 'submitted' && <Notice tone="amber" title="Waiting for verification">Our team is reviewing your business. You can keep preparing drafts meanwhile.</Notice>}
       {v.status === 'verified' && plan.state === 'expired' && <Notice tone="amber" title="Your plan has expired">Your approved services are paused (hidden from the public) and will return when the plan is renewed. Drafts and receipts stay available.</Notice>}
       {v.status === 'verified' && plan.state === 'unpaid' && <Notice tone="amber" title="No active plan yet">You can prepare drafts, but publishing needs an active plan. See Billing.</Notice>}
@@ -48,7 +50,7 @@ export function VendorOverview() {
         <Card><p className="text-xs font-bold text-brand-muted">Plan</p><p className="mt-1"><StatusBadge status={plan.state} />{plan.has_renewed && <span className="ml-2 text-xs text-brand-muted">renewed</span>}</p>
           {plan.expires_at && <p className="mt-1 text-xs text-brand-muted">{plan.state === 'active' ? `Expires ${fmtDate(plan.expires_at)} (${plan.days_left} days left)` : `Ended ${fmtDate(plan.expires_at)}`}</p>}</Card>
         <Card><p className="text-xs font-bold text-brand-muted">Services</p><p className="mt-1 text-2xl font-extrabold text-brand-ink">{lc.published ?? 0}<span className="text-sm font-semibold text-brand-muted"> live</span></p>
-          <p className="text-xs text-brand-muted">{lc.pending ?? 0} in review · {lc.draft ?? 0} drafts</p></Card>
+          <p className="text-xs text-brand-muted">{lc.pending ?? 0} in review · {lc.draft ?? 0} drafts{(lc.rejected ?? 0) > 0 ? ` · ${lc.rejected} need changes` : ''}{(lc.paused ?? 0) > 0 ? ` · ${lc.paused} paused` : ''}</p></Card>
       </div>
 
       {plan.state === 'active' && (
@@ -57,7 +59,7 @@ export function VendorOverview() {
             <Meter label="Live services" used={plan.usage.listings} limit={plan.limits.listings} />
             <Meter label="Live banner" used={plan.usage.banners} limit={plan.limits.banners} />
           </div>
-          <p className="mt-3 text-xs text-brand-muted">Drafts and items waiting for review do not use a live slot until they are approved.</p>
+          <p className="mt-3 text-xs text-brand-muted">Drafts do not use a slot. Services waiting for review count toward the limit when you submit them, so you cannot queue more than your plan can publish.</p>
         </Card>
       )}
 

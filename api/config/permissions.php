@@ -43,5 +43,6 @@ return [
         'marketplace.reports.handle',
         'marketplace.billing.view',
         'marketplace.billing.grant',
+        'marketplace.plans.manage',         // plan catalogue CRUD; super_admin only (not listed under any other role)
     ],
 ];

@@ -50,10 +50,36 @@ class CatalogBanner extends Model
         return $this->hasOne(CatalogBannerRevision::class, 'banner_id')->latestOfMany();
     }
 
-    /** Other APPROVED banners in the placement whose schedule overlaps [starts, ends). The one-banner-per-placement rule. */
+    /** The placement of one category's results page, e.g. "cat:vehicles". */
+    public static function categoryPlacement(string $slug): string
+    {
+        return config('marketplace.banners.category_placement_prefix').$slug;
+    }
+
+    public static function isCategoryPlacement(string $placement): bool
+    {
+        return str_starts_with($placement, config('marketplace.banners.category_placement_prefix'));
+    }
+
+    /** How many approved banners may overlap in time in this placement (the home strip holds 1, result pages up to 3). */
+    public static function slotCapacity(string $placement): int
+    {
+        $capacity = config('marketplace.banners.slot_capacity', []);
+
+        return max(1, (int) ($capacity[$placement] ?? (self::isCategoryPlacement($placement) ? ($capacity['category'] ?? 1) : 1)));
+    }
+
+    /**
+     * Other APPROVED banners that stand in the way of [starts, ends) in this placement: empty while the placement still
+     * has a free slot, otherwise the overlapping banners. With a capacity of 1 this is the original one-banner rule. With a
+     * larger capacity it is deliberately cautious: it counts every banner overlapping the range, so it can refuse a
+     * schedule that would in fact have fitted, but it can never let a placement exceed its capacity.
+     */
     public static function placementConflicts(string $placement, $starts, $ends, int $excludeBannerId)
     {
-        return static::where('placement', $placement)->where('status', 'approved')->where('id', '!=', $excludeBannerId)
+        $overlapping = static::where('placement', $placement)->where('status', 'approved')->where('id', '!=', $excludeBannerId)
             ->where('starts_at', '<', $ends)->where('ends_at', '>', $starts)->get(['id']);
+
+        return $overlapping->count() >= static::slotCapacity($placement) ? $overlapping : $overlapping->take(0);
     }
 }

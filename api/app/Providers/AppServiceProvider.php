@@ -36,6 +36,10 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
+        // Public directory reads, by IP. Page data and pictures are counted separately (config/marketplace.php).
+        RateLimiter::for('marketplace-public', fn (Request $request) => Limit::perMinute(config('marketplace.rate_limits.public_per_minute'))->by($request->ip()));
+        RateLimiter::for('marketplace-media', fn (Request $request) => Limit::perMinute(config('marketplace.rate_limits.media_per_minute'))->by($request->ip()));
+
         // This is an API-only app with no web routes — the reset link Laravel's
         // default notification builds via route('password.reset', ...) would 404.
         // Point it at the React app instead.

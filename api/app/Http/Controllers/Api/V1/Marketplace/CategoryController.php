@@ -16,10 +16,14 @@ class CategoryController extends Controller
     {
         $categories = CatalogCategory::active()
             ->withCount(['listings as eligible_count' => fn ($q) => $q->eligible()])
+            // The category's "type" choices (Flat, Villa…), so the category page can link to them without one request each.
+            ->with(['activeFields' => fn ($q) => $q->where('is_filterable', true)->where('step', 'type')->where('type', 'select')])
             ->orderBy('sort_order')->orderBy('name')
             ->get();
 
-        return ApiResponse::ok($categories->map(fn ($c) => CatalogPresenter::category($c, (int) $c->eligible_count))->values());
+        return ApiResponse::ok($categories->map(fn ($c) => CatalogPresenter::category($c, (int) $c->eligible_count) + [
+            'type_filter' => ($f = $c->activeFields->first()) ? ['key' => $f->key, 'options' => $f->options] : null,
+        ])->values());
     }
 
     /** One category, its public filter definitions, and only the localities that actually have listings. */

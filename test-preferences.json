@@ -1,0 +1,9 @@
+{
+  "tool": "phpunit",
+  "gate": null,
+  "additionalTools": [],
+  "e2eTool": "playwright",
+  "testDir": "api/tests/Feature (PHPUnit), webapp/e2e (Playwright)",
+  "filePattern": "*Test.php, *.spec.ts",
+  "packageManager": "npm"
+}

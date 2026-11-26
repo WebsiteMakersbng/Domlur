@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\CatalogBanner;
 use App\Models\CatalogCategory;
 use App\Models\CatalogListing;
@@ -10,9 +11,16 @@ use App\Models\Locality;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorEntitlement;
+use App\Rules\SafeBannerUrl;
+use App\Services\Marketplace\EntitlementService;
 use Database\Seeders\MarketplaceCategorySeeder;
+use Database\Seeders\MarketplaceDemoSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Slice 2 — vendors, the vendor portal, staff review queues and separate staff permissions.
@@ -92,6 +100,64 @@ class MarketplaceVendorTest extends ApiTestCase
     private function publicCount(string $slug): int
     {
         return collect($this->getJson('/api/v1/marketplace/categories')->assertOk()->json('data'))->firstWhere('slug', $slug)['listing_count'];
+    }
+
+    public function test_listing_photo_is_private_until_approved_and_a_replacement_is_reviewed(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $vendor = $this->vendor($owner);
+        $moderator = $this->staff('moderator');
+        $other = $this->makeUser(['user']);
+        $support = $this->staff('support');
+        $base = "/api/v1/vendor/businesses/{$vendor->id}/listings";
+        $fields = ['category' => 'pg-rentals', 'title' => 'Fictional photo listing', 'attributes' => '{"monthly_rent":12500,"meals_included":true}'];
+        $accept = ['Accept' => 'application/json'];
+        $first = UploadedFile::fake()->image('flat.jpg', 640, 480);
+        $second = UploadedFile::fake()->image('updated-flat.png', 800, 600);
+
+        $this->actingAs($owner)->post($base, $fields + ['photo' => UploadedFile::fake()->create('invalid.svg', 1, 'image/svg+xml')], $accept)
+            ->assertUnprocessable()->assertJsonValidationErrors(['photo'], 'error.fields');
+        $data = $this->post($base, $fields + ['photo' => $first], $accept)->assertCreated()
+            ->assertJsonPath('data.attributes.monthly_rent', 12500)
+            ->assertJsonPath('data.attributes.meals_included', true)
+            ->assertJsonMissingPath('data.photo_path')
+            ->json('data');
+        $id = $data['id'];
+        $public = "/api/v1/marketplace/listings/{$data['slug']}";
+        $staff = "/api/v1/admin/marketplace/listings/$id";
+        $this->assertSame($first->get(), $this->get('/api/v1'.$data['photo_url'])->assertOk()->streamedContent());
+        $this->actingAs($other)->getJson("$base/$id/photo")->assertNotFound();
+        $this->actingAs($owner)->postJson("$base/$id/submit")->assertOk();
+        $this->getJson($public)->assertNotFound();
+        $this->getJson("$public/photo")->assertNotFound();
+        $this->actingAs($support)->getJson("$staff/photo")->assertForbidden();
+
+        $queue = $this->actingAs($moderator)->getJson('/api/v1/admin/marketplace/listings/queue')->assertOk()
+            ->assertJsonPath('data.0.locality', 'Domlur')->json('data.0');
+        $this->assertSame(12500, collect($queue['attributes'])->firstWhere('key', 'monthly_rent')['value']);
+        $this->assertSame($first->get(), $this->get('/api/v1'.$queue['photo_url'])->assertOk()->streamedContent());
+        $this->postJson("$staff/approve")->assertOk();
+        $originalUrl = $this->getJson($public)->assertOk()->assertJsonMissingPath('data.photo_path')->json('data.photo_url');
+        $this->assertSame($first->get(), $this->get('/api/v1'.$originalUrl)->assertOk()
+            ->assertHeader('Content-Type', 'image/jpeg')->streamedContent());
+
+        $this->actingAs($owner)->post("$base/$id", ['_method' => 'PUT', 'photo' => $second], $accept)
+            ->assertOk()->assertJsonPath('data.revision_pending', true);
+        $this->putJson("$base/$id", ['title' => 'Fictional photo listing edit'])->assertOk();
+        $this->getJson($public)->assertOk()->assertJsonPath('data.photo_url', $originalUrl);
+        $this->assertSame($first->get(), $this->get('/api/v1'.$originalUrl)->assertOk()->streamedContent());
+
+        $revision = $this->actingAs($moderator)->getJson('/api/v1/admin/marketplace/listings/queue')->assertOk()
+            ->assertJsonPath('data.0.kind', 'revision')->json('data.0');
+        $this->assertSame($second->get(), $this->get('/api/v1'.$revision['photo_url'])->assertOk()->streamedContent());
+        $this->postJson("/api/v1/admin/marketplace/listing-revisions/{$revision['id']}/approve")->assertOk();
+        $this->getJson('/api/v1'.$revision['photo_url'])->assertNotFound();
+        $publishedUrl = $this->getJson($public)->assertOk()->json('data.photo_url');
+        $this->assertNotSame($originalUrl, $publishedUrl);
+        $this->assertSame($second->get(), $this->get('/api/v1'.$publishedUrl)->assertOk()
+            ->assertHeader('Content-Type', 'image/png')->streamedContent());
+        $this->postJson("$staff/stop", ['reason' => 'Test listing is no longer available.'])->assertOk();
+        $this->getJson('/api/v1'.$publishedUrl)->assertNotFound();
     }
 
     // ---- flag --------------------------------------------------------------
@@ -344,7 +410,7 @@ class MarketplaceVendorTest extends ApiTestCase
         $unpaid = $this->vendor($o, 'verified', 'none');
         $active = $this->vendor($o, 'verified', 'active');
         $expired = $this->vendor($o, 'verified', 'expired');
-        $svc = app(\App\Services\Marketplace\EntitlementService::class);
+        $svc = app(EntitlementService::class);
 
         $this->assertSame('unpaid', $svc->state($unpaid));
         $this->assertSame('active', $svc->state($active));
@@ -472,6 +538,21 @@ class MarketplaceVendorTest extends ApiTestCase
         $this->getJson("/api/v1/marketplace/listings/{$l->slug}")->assertOk()->assertJsonPath('data.title', $l->title);
         $this->assertDatabaseHas('audit_logs', ['action' => 'marketplace.listing_approved']);
         $this->assertDatabaseHas('notifications', ['user_id' => $o->id, 'title' => 'Listing approved']);
+    }
+
+    public function test_submitting_a_listing_notifies_the_vendor_and_alerts_reviewers_only(): void
+    {
+        $o = $this->makeUser(['user']);
+        $v = $this->vendor($o);
+        $l = $this->listing($v, 'draft');
+        $mod = $this->staff('moderator');
+        $billing = $this->staff('billing');
+
+        $this->actingAs($o)->postJson("/api/v1/vendor/businesses/{$v->id}/listings/{$l->id}/submit")->assertOk();
+
+        $this->assertDatabaseHas('notifications', ['user_id' => $o->id, 'title' => 'Listing submitted']);
+        $this->assertDatabaseHas('notifications', ['user_id' => $mod->id, 'title' => 'New listing to review']);
+        $this->assertDatabaseMissing('notifications', ['user_id' => $billing->id, 'title' => 'New listing to review']);
     }
 
     public function test_only_content_reviewers_can_approve_or_reject_listings(): void
@@ -667,8 +748,8 @@ class MarketplaceVendorTest extends ApiTestCase
 
         $res = $this->actingAs($this->staff('billing'))->postJson("/api/v1/admin/marketplace/vendors/{$v->id}/entitlements", ['reason' => 'Early renewal.', 'days' => 30])->assertCreated();
 
-        $this->assertTrue(\Illuminate\Support\Carbon::parse($res->json('data.entitlement.starts_at'))->equalTo($currentEnd));
-        $this->assertTrue(\Illuminate\Support\Carbon::parse($res->json('data.entitlement.ends_at'))->equalTo($currentEnd->copy()->addDays(30)));
+        $this->assertTrue(Carbon::parse($res->json('data.entitlement.starts_at'))->equalTo($currentEnd));
+        $this->assertTrue(Carbon::parse($res->json('data.entitlement.ends_at'))->equalTo($currentEnd->copy()->addDays(30)));
     }
 
     // ---- billing separation ------------------------------------------------
@@ -686,7 +767,7 @@ class MarketplaceVendorTest extends ApiTestCase
 
         $res->assertJsonPath('data.plan.state', 'active')->assertJsonPath('data.entitlement.granted_by', $billing->name);
         $this->assertDatabaseHas('audit_logs', ['action' => 'marketplace.entitlement_granted', 'user_id' => $billing->id]);
-        $log = \App\Models\AuditLog::where('action', 'marketplace.entitlement_granted')->first();
+        $log = AuditLog::where('action', 'marketplace.entitlement_granted')->first();
         $this->assertSame('Sandbox plan for pilot vendor.', $log->metadata['reason']);
         $this->assertSame(5, $log->metadata['listing_limit']);
     }
@@ -960,10 +1041,10 @@ class MarketplaceVendorTest extends ApiTestCase
         $this->actingAs($billing)->postJson("/api/v1/admin/marketplace/vendors/{$v->id}/entitlements", ['reason' => 'Pilot sandbox plan.', 'days' => 30])->assertCreated();
         $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/vendors/{$v->id}/suspend", ['reason' => 'Policy breach confirmed.'])->assertOk();
 
-        $actions = \App\Models\AuditLog::orderBy('id')->pluck('action')->all();
+        $actions = AuditLog::orderBy('id')->pluck('action')->all();
         $this->assertSame(['marketplace.vendor_verified', 'marketplace.entitlement_granted', 'marketplace.vendor_suspended'], $actions);
         // the trail never stores a contact value
-        $this->assertStringNotContainsString('9811122233', json_encode(\App\Models\AuditLog::all()->toArray()));
+        $this->assertStringNotContainsString('9811122233', json_encode(AuditLog::all()->toArray()));
     }
 
     public function test_the_demo_seeder_refuses_to_run_in_production_and_is_not_part_of_the_default_seed(): void
@@ -973,7 +1054,7 @@ class MarketplaceVendorTest extends ApiTestCase
 
         // Called directly: the `db:seed` command itself asks for confirmation in production, which would
         // mask the seeder's own guard. The guard under test is inside the seeder.
-        (new \Database\Seeders\MarketplaceDemoSeeder())->run();
+        (new MarketplaceDemoSeeder)->run();
 
         // nothing created: no demo staff, no vendors, no banners, no entitlements
         $this->assertSame($users, User::count());
@@ -1143,14 +1224,14 @@ class MarketplaceVendorTest extends ApiTestCase
         $banner = $this->banner($a, 'pending');
 
         config(['marketplace.banners.approval_lock_wait' => 0]);
-        $held = \Illuminate\Support\Facades\Cache::lock('marketplace:banner-placement:home_top', 30);
+        $held = Cache::lock('marketplace:banner-placement:home_top', 30);
         $this->assertTrue($held->get());
         $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/banners/{$banner->id}/approve")->assertStatus(503)->assertJsonPath('error.code', 'busy');
         $this->assertSame('pending', $banner->fresh()->status);
         $held->release();
 
         $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/banners/{$banner->id}/approve")->assertOk();
-        $free = \Illuminate\Support\Facades\Cache::lock('marketplace:banner-placement:home_top', 5);
+        $free = Cache::lock('marketplace:banner-placement:home_top', 5);
         $this->assertTrue($free->get(), 'the placement lock must be released after an approval');
         $free->release();
     }
@@ -1191,8 +1272,8 @@ class MarketplaceVendorTest extends ApiTestCase
 
     public function test_banner_links_must_be_real_public_hostnames(): void
     {
-        $rule = new \App\Rules\SafeBannerUrl;
-        $passes = fn (string $u) => ! \Illuminate\Support\Facades\Validator::make(['u' => $u], ['u' => [$rule]])->fails();
+        $rule = new SafeBannerUrl;
+        $passes = fn (string $u) => ! Validator::make(['u' => $u], ['u' => [$rule]])->fails();
 
         foreach (['https://127.1/', 'https://0x7f.1/', 'https://10.1/', 'https://2130706433/', 'https://017700000001/', 'https://[::1]/', 'https://intranet/', 'https://printer.local/', 'https://shop.example.123/', 'http://shop.example.com/', 'https://wa.me/919811122233', 'https://user:pw@shop.example.com/'] as $bad) {
             $this->assertFalse($passes($bad), "$bad should be rejected");
@@ -1206,7 +1287,7 @@ class MarketplaceVendorTest extends ApiTestCase
     {
         $owner = $this->makeUser(['user']);
         $v = $this->vendor($owner);
-        $other = \App\Models\City::create(['name' => 'Chennai', 'slug' => 'chennai', 'is_active' => true]);
+        $other = City::create(['name' => 'Chennai', 'slug' => 'chennai', 'is_active' => true]);
         $far = Locality::create(['city_id' => $other->id, 'slug' => 'tnagar', 'name' => 'T Nagar']);
         $near = Locality::create(['city_id' => $this->domlur->city_id, 'slug' => 'indiranagar', 'name' => 'Indiranagar']);
 
@@ -1217,5 +1298,587 @@ class MarketplaceVendorTest extends ApiTestCase
         $draft = $this->listing($v, 'draft');
         $this->actingAs($owner)->putJson("$base/{$draft->id}", ['locality_id' => $far->id])->assertStatus(422);
         $this->actingAs($owner)->putJson("$base/{$draft->id}", ['locality_id' => $near->id])->assertOk();
+    }
+
+    // ---- audit 2026-11-25: vendor chunks 2, 3, 4 ------------------------------
+
+    public function test_a_refused_profile_edit_changes_nothing(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+
+        // Clearing both contact channels is refused, and neither the contact nor the staged name was written.
+        $this->actingAs($owner)->putJson("/api/v1/vendor/businesses/{$v->id}", ['name' => 'Renamed while invalid', 'phone' => null, 'email' => null])
+            ->assertStatus(422)->assertJsonValidationErrors(['phone'], 'error.fields');
+        $v->refresh();
+        $this->assertSame('9811122233', $v->contact->phone);
+        $this->assertSame('owner@biz.example', $v->contact->email);
+        $this->assertNull($v->pending_profile);
+
+        // Clearing one channel while the other stays is fine.
+        $this->actingAs($owner)->putJson("/api/v1/vendor/businesses/{$v->id}", ['phone' => null])->assertOk()
+            ->assertJsonPath('data.vendor.contact.phone', null)->assertJsonPath('data.vendor.contact.email', 'owner@biz.example');
+        $this->actingAs($owner)->putJson("/api/v1/vendor/businesses/{$v->id}", ['email' => null])->assertStatus(422);
+        $this->assertSame('owner@biz.example', $v->fresh()->contact->email);
+
+        // Field validation on the profile.
+        $this->actingAs($owner)->putJson("/api/v1/vendor/businesses/{$v->id}", ['name' => 'X'])->assertStatus(422);
+        $this->actingAs($owner)->putJson("/api/v1/vendor/businesses/{$v->id}", ['email' => 'not-an-email'])->assertStatus(422);
+        $this->actingAs($owner)->putJson("/api/v1/vendor/businesses/{$v->id}", ['locality_id' => 999999])->assertStatus(422);
+    }
+
+    public function test_a_verified_vendor_can_withdraw_a_staged_name_change(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $approved = $v->name;
+        $url = "/api/v1/vendor/businesses/{$v->id}";
+
+        $this->actingAs($owner)->putJson($url, ['name' => 'Fictional New Name', 'description' => 'A business'])->assertOk()
+            ->assertJsonPath('data.vendor.pending_profile', ['name' => 'Fictional New Name']);
+        // Saving other fields with the staged name keeps it staged.
+        $this->actingAs($owner)->putJson($url, ['name' => 'Fictional New Name', 'phone' => '9811100000'])->assertOk()
+            ->assertJsonPath('data.vendor.pending_profile.name', 'Fictional New Name');
+        // Sending the approved name again withdraws the change, so staff have nothing left to review.
+        $this->actingAs($owner)->putJson($url, ['name' => $approved])->assertOk()->assertJsonPath('data.vendor.pending_profile', null);
+        $this->assertNull($v->fresh()->pending_profile_at);
+        $this->assertSame($approved, $v->fresh()->name);
+    }
+
+    public function test_another_vendor_cannot_read_change_submit_or_delete_a_listing(): void
+    {
+        $a = $this->makeUser(['user']);
+        $b = $this->makeUser(['user']);
+        $va = $this->vendor($a);
+        $vb = $this->vendor($b);
+        $draft = $this->listing($va, 'draft', ['photo_path' => 'catalog-listing-photos/a.jpg']);
+        Storage::disk('local')->put('catalog-listing-photos/a.jpg', 'fake');
+
+        $this->actingAs($b);
+        foreach (["/api/v1/vendor/businesses/{$va->id}/listings/{$draft->id}", "/api/v1/vendor/businesses/{$vb->id}/listings/{$draft->id}"] as $url) {
+            $this->getJson($url)->assertNotFound();
+            $this->getJson("$url/photo")->assertNotFound();
+            $this->putJson($url, ['title' => 'Taken over'])->assertNotFound();
+            $this->postJson("$url/submit")->assertNotFound();
+            $this->postJson("$url/archive")->assertNotFound();
+            $this->deleteJson($url)->assertNotFound();
+        }
+        $this->putJson("/api/v1/vendor/businesses/{$va->id}", ['name' => 'Taken over'])->assertNotFound();
+
+        $fresh = $draft->fresh();
+        $this->assertSame('draft', $fresh->status);
+        $this->assertNotSame('Taken over', $fresh->title);
+        Storage::disk('local')->assertExists('catalog-listing-photos/a.jpg');
+    }
+
+    public function test_drafts_pending_rejected_and_archived_listings_are_never_public(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $before = $this->publicCount('pg-rentals');
+        $hidden = collect(['draft', 'pending', 'rejected', 'archived', 'paused'])->map(fn ($s) => $this->listing($v, $s));
+        $live = $this->listing($v, 'published');
+
+        $this->assertSame($before + 1, $this->publicCount('pg-rentals'));
+        foreach ($hidden as $l) {
+            $this->getJson("/api/v1/marketplace/listings/{$l->slug}")->assertNotFound();
+        }
+        $this->getJson("/api/v1/marketplace/listings/{$live->slug}")->assertOk();
+        $slugs = collect($this->getJson('/api/v1/marketplace/listings?category=pg-rentals&per_page=50')->assertOk()->json('data'))->pluck('slug');
+        $this->assertTrue($slugs->contains($live->slug));
+        $this->assertFalse($slugs->intersect($hidden->pluck('slug'))->isNotEmpty());
+    }
+
+    public function test_requested_changes_show_the_reason_and_the_listing_can_be_fixed_and_resubmitted(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $mod = $this->staff('moderator');
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $id = $this->actingAs($owner)->postJson($base, ['category' => 'pg-rentals', 'title' => 'Fictional Lotus PG'])->assertCreated()
+            ->assertJsonPath('data.status', 'draft')->json('data.id');
+        $this->actingAs($owner)->postJson("$base/$id/submit")->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->actingAs($owner)->putJson("$base/$id", ['title' => 'Locked'])->assertStatus(409)->assertJsonPath('error.code', 'locked');
+
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listings/$id/request-changes", ['reason' => 'Add the monthly rent please.'])->assertOk();
+
+        $row = collect($this->actingAs($owner)->getJson($base)->assertOk()->json('data'))->firstWhere('id', $id);
+        $this->assertSame('rejected', $row['status']);
+        $this->assertSame('Add the monthly rent please.', $row['review_reason']);
+        // A rejected listing is resubmitted by editing it; submitting it untouched explains that.
+        $this->actingAs($owner)->postJson("$base/$id/submit")->assertStatus(409)
+            ->assertJsonPath('error.message', fn ($m) => str_contains($m, 'Edit it'));
+        $this->getJson('/api/v1/marketplace/listings/'.CatalogListing::find($id)->slug)->assertNotFound();
+
+        $this->actingAs($owner)->putJson("$base/$id", ['attributes' => ['monthly_rent' => 9000]])->assertOk()
+            ->assertJsonPath('data.status', 'draft')->assertJsonPath('data.review_reason', null);
+        $this->actingAs($owner)->postJson("$base/$id/submit")->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listings/$id/approve")->assertOk();
+        $this->getJson('/api/v1/marketplace/listings/'.CatalogListing::find($id)->slug)->assertOk();
+    }
+
+    public function test_a_rejected_change_to_a_live_listing_shows_its_reason_to_the_vendor(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $l = $this->listing($v, 'published');
+        $mod = $this->staff('moderator');
+        $url = "/api/v1/vendor/businesses/{$v->id}/listings/{$l->id}";
+
+        $this->actingAs($owner)->putJson($url, ['summary' => 'Call 98111 22233'])->assertOk()->assertJsonPath('data.revision_pending', true);
+        $rev = $l->revisions()->first();
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listing-revisions/{$rev->id}/reject", ['reason' => 'No phone numbers in the summary.'])->assertOk();
+
+        $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('data.status', 'published')
+            ->assertJsonPath('data.has_pending_revision', false)
+            ->assertJsonPath('data.revision_review_reason', 'No phone numbers in the summary.');
+        // A new change replaces the note.
+        $this->actingAs($owner)->putJson($url, ['summary' => 'Clean summary'])->assertOk();
+        $this->actingAs($owner)->getJson($url)->assertJsonPath('data.revision_review_reason', null)->assertJsonPath('data.has_pending_revision', true);
+    }
+
+    public function test_listing_create_validates_required_fields_and_lengths(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $this->actingAs($owner);
+
+        $this->postJson($base, [])->assertStatus(422)->assertJsonValidationErrors(['category', 'title'], 'error.fields');
+        $this->postJson($base, ['category' => 'pg-rentals', 'title' => 'ab'])->assertStatus(422);
+        $this->postJson($base, ['category' => 'pg-rentals', 'title' => str_repeat('a', 161)])->assertStatus(422);
+        $this->postJson($base, ['category' => 'pg-rentals', 'title' => 'Fine title', 'summary' => str_repeat('a', 281)])->assertStatus(422);
+        $this->postJson($base, ['category' => 'pg-rentals', 'title' => 'Fine title', 'description' => str_repeat('a', 5001)])->assertStatus(422);
+        $this->postJson($base, ['category' => 'pg-rentals', 'title' => 'Fine title', 'attributes' => ['no_such_field' => 1]])->assertStatus(422);
+        $this->postJson($base, ['category' => 'pg-rentals', 'title' => 'Fine title', 'attributes' => ['monthly_rent' => 'lots']])->assertStatus(422);
+        $this->assertSame(0, CatalogListing::where('vendor_id', $v->id)->count());
+
+        // Title is required on edit too when sent.
+        $draft = $this->listing($v);
+        $this->putJson("$base/{$draft->id}", ['title' => ''])->assertStatus(422);
+    }
+
+    public function test_listing_photo_type_and_size_limits(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $accept = ['Accept' => 'application/json'];
+        $fields = ['category' => 'pg-rentals', 'title' => 'Fictional photo checks'];
+        $this->actingAs($owner);
+
+        $bad = [
+            UploadedFile::fake()->create('brochure.pdf', 100, 'application/pdf'),
+            UploadedFile::fake()->create('vector.svg', 1, 'image/svg+xml'),
+            UploadedFile::fake()->image('anim.gif', 100, 100),
+            UploadedFile::fake()->image('huge.jpg', 800, 600)->size(5121),
+            UploadedFile::fake()->image('giant.png', 6001, 10),
+        ];
+        foreach ($bad as $file) {
+            $this->post($base, $fields + ['photo' => $file], $accept)->assertStatus(422)->assertJsonValidationErrors(['photo'], 'error.fields');
+        }
+        $this->assertSame(0, CatalogListing::where('vendor_id', $v->id)->count());
+        $this->assertSame([], Storage::disk('local')->allFiles('catalog-listing-photos'));
+
+        $id = $this->post($base, $fields + ['photo' => UploadedFile::fake()->image('ok.webp', 800, 600)], $accept)->assertCreated()->json('data.id');
+        $draft = CatalogListing::find($id);
+        Storage::disk('local')->assertExists($draft->photo_path);
+
+        // A bad replacement keeps the current photo.
+        $this->post("$base/$id", ['_method' => 'PUT', 'photo' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], $accept)->assertStatus(422);
+        $this->assertSame($draft->photo_path, $draft->fresh()->photo_path);
+    }
+
+    public function test_a_draft_photo_can_be_removed_but_a_live_photo_only_replaced(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $accept = ['Accept' => 'application/json'];
+        $this->actingAs($owner);
+
+        $id = $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional removable photo', 'photo' => UploadedFile::fake()->image('a.jpg', 640, 480)], $accept)
+            ->assertCreated()->json('data.id');
+        $path = CatalogListing::find($id)->photo_path;
+        $this->putJson("$base/$id", ['remove_photo' => true])->assertOk()->assertJsonPath('data.photo_url', null);
+        $this->assertNull(CatalogListing::find($id)->photo_path);
+        Storage::disk('local')->assertMissing($path);
+        // A new photo and "remove" in one request contradict each other.
+        $this->post("$base/$id", ['_method' => 'PUT', 'remove_photo' => '1', 'photo' => UploadedFile::fake()->image('b.jpg', 640, 480)], $accept)->assertStatus(422);
+
+        $live = $this->listing($v, 'published', ['photo_path' => 'catalog-listing-photos/live.jpg']);
+        Storage::disk('local')->put('catalog-listing-photos/live.jpg', 'fake');
+        $this->putJson("$base/{$live->id}", ['remove_photo' => true])->assertStatus(422)->assertJsonValidationErrors(['remove_photo'], 'error.fields');
+        $this->assertSame('catalog-listing-photos/live.jpg', $live->fresh()->photo_path);
+        $this->assertSame(0, $live->revisions()->count());
+    }
+
+    public function test_a_suspended_vendor_cannot_create_edit_submit_resume_or_delete_listings(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner, 'suspended');
+        $draft = $this->listing($v, 'draft');
+        $archived = $this->listing($v, 'archived');
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $this->actingAs($owner);
+
+        $this->postJson($base, ['category' => 'pg-rentals', 'title' => 'Not allowed'])->assertForbidden()->assertJsonPath('error.code', 'vendor_suspended');
+        $this->putJson("$base/{$draft->id}", ['title' => 'Not allowed'])->assertForbidden();
+        $this->postJson("$base/{$draft->id}/submit")->assertForbidden();
+        $this->deleteJson("$base/{$draft->id}")->assertForbidden();
+        $this->postJson("$base/{$archived->id}/restore")->assertForbidden();
+        $this->putJson("/api/v1/vendor/businesses/{$v->id}", ['name' => 'Not allowed'])->assertForbidden();
+        $this->assertSame('draft', $draft->fresh()->status);
+        $this->assertNotNull($draft->fresh());
+        // Reading is still allowed.
+        $this->getJson($base)->assertOk();
+    }
+
+    public function test_unverified_vendors_keep_drafts_private_and_cannot_publish(): void
+    {
+        $owner = $this->makeUser(['user']);
+        foreach (['draft', 'submitted', 'rejected'] as $status) {
+            $v = $this->vendor($owner, $status);
+            $l = $this->listing($v, 'draft');
+            $this->actingAs($owner)->postJson("/api/v1/vendor/businesses/{$v->id}/listings/{$l->id}/submit")
+                ->assertForbidden()->assertJsonPath('error.code', 'vendor_not_verified');
+            $this->assertSame('draft', $l->fresh()->status);
+            $v->members()->detach();
+        }
+    }
+
+    public function test_a_vendor_can_delete_only_listings_that_never_reached_customers(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $this->actingAs($owner);
+
+        $draft = $this->listing($v, 'draft', ['photo_path' => 'catalog-listing-photos/d.jpg']);
+        Storage::disk('local')->put('catalog-listing-photos/d.jpg', 'fake');
+        $this->deleteJson("$base/{$draft->id}")->assertOk()->assertJsonPath('data.deleted', true);
+        $this->assertNull(CatalogListing::find($draft->id));
+        Storage::disk('local')->assertMissing('catalog-listing-photos/d.jpg');
+        $this->assertDatabaseHas('audit_logs', ['action' => 'marketplace.listing_deleted']);
+
+        $this->deleteJson("$base/{$this->listing($v, 'rejected')->id}")->assertOk();
+
+        foreach (['published', 'pending', 'paused'] as $status) {
+            $l = $this->listing($v, $status);
+            $this->deleteJson("$base/{$l->id}")->assertStatus(409)->assertJsonPath('error.code', 'invalid_state');
+            $this->assertNotNull($l->fresh());
+        }
+
+        // Archived after customers saw it: the history is kept, so it stays archived.
+        $old = $this->listing($v, 'archived');
+        DB::table('catalog_listing_daily_views')->insert(['listing_id' => $old->id, 'day' => now()->toDateString(), 'views' => 3]);
+        $this->deleteJson("$base/{$old->id}")->assertStatus(409)->assertJsonPath('error.code', 'has_history');
+        $this->assertNotNull($old->fresh());
+        $this->deleteJson("$base/{$this->listing($v, 'archived')->id}")->assertOk();
+    }
+
+    public function test_archived_listings_do_not_count_toward_the_listing_cap(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        foreach (range(1, 100) as $i) {
+            $this->listing($v, $i === 1 ? 'draft' : 'archived');
+        }
+        $this->actingAs($owner)->postJson($base, ['category' => 'pg-rentals', 'title' => 'Still room'])->assertCreated();
+        CatalogListing::where('vendor_id', $v->id)->where('status', 'archived')->limit(98)->update(['status' => 'draft']);
+        $this->actingAs($owner)->postJson($base, ['category' => 'pg-rentals', 'title' => 'No room'])->assertStatus(422)
+            ->assertJsonPath('error.code', 'too_many_listings');
+    }
+
+    public function test_a_listing_whose_category_was_archived_cannot_be_submitted(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $l = $this->listing($v, 'draft');
+        CatalogCategory::where('slug', 'pg-rentals')->update(['archived_at' => now()]);
+
+        $this->actingAs($owner)->postJson("/api/v1/vendor/businesses/{$v->id}/listings/{$l->id}/submit")
+            ->assertStatus(422)->assertJsonPath('error.code', 'category_unavailable');
+        $this->assertSame('draft', $l->fresh()->status);
+    }
+
+    // ---- photo gallery -----------------------------------------------------
+
+    public function test_a_service_can_be_created_with_several_photos_and_the_first_is_the_cover(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $this->actingAs($owner);
+
+        $res = $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional gallery stay', 'photos' => [
+            UploadedFile::fake()->image('a.jpg', 640, 480), UploadedFile::fake()->image('b.png', 640, 480), UploadedFile::fake()->image('c.webp', 640, 480),
+        ]], ['Accept' => 'application/json'])->assertCreated();
+
+        $l = CatalogListing::find($res->json('data.id'));
+        $this->assertCount(3, $l->photoGallery());
+        $this->assertSame($l->photoGallery()[0], $l->photo_path);
+        $this->assertCount(3, $res->json('data.photo_urls'));
+        foreach ($l->photoGallery() as $i => $path) {
+            Storage::disk('local')->assertExists($path);
+            $this->get("$base/{$l->id}/photo?i=$i")->assertOk();
+        }
+        $this->get("$base/{$l->id}/photo?i=3")->assertNotFound();
+        $this->get("$base/{$l->id}/photo?i=-1")->assertNotFound();
+    }
+
+    public function test_more_than_eight_photos_or_a_bad_file_is_refused_and_nothing_is_kept(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $accept = ['Accept' => 'application/json'];
+        $this->actingAs($owner);
+
+        $nine = array_map(fn ($i) => UploadedFile::fake()->image("p$i.jpg", 320, 240), range(1, 9));
+        $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional too many photos', 'photos' => $nine], $accept)->assertStatus(422);
+        $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional bad photo', 'photos' => [
+            UploadedFile::fake()->image('ok.jpg', 320, 240), UploadedFile::fake()->create('x.pdf', 10, 'application/pdf'),
+        ]], $accept)->assertStatus(422)->assertJsonValidationErrors(['photos.1'], 'error.fields');
+        $this->assertSame(0, CatalogListing::count());
+        $this->assertSame([], Storage::disk('local')->allFiles('catalog-listing-photos'));
+
+        // Adding to a full gallery is refused too, and the gallery stays as it was.
+        $id = $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional full gallery', 'photos' => array_slice($nine, 0, 8)], $accept)->json('data.id');
+        $before = CatalogListing::find($id)->photoGallery();
+        $this->post("$base/$id", ['_method' => 'PUT', 'photos' => [UploadedFile::fake()->image('extra.jpg', 320, 240)]], $accept)->assertStatus(422);
+        $this->assertSame($before, CatalogListing::find($id)->photoGallery());
+        $this->assertCount(8, Storage::disk('local')->allFiles('catalog-listing-photos'));
+    }
+
+    public function test_a_draft_gallery_can_be_reordered_trimmed_and_extended_in_one_save(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $accept = ['Accept' => 'application/json'];
+        $this->actingAs($owner);
+        $id = $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional reorder', 'photos' => [
+            UploadedFile::fake()->image('a.jpg', 320, 240), UploadedFile::fake()->image('b.jpg', 320, 240), UploadedFile::fake()->image('c.jpg', 320, 240),
+        ]], $accept)->json('data.id');
+        [$a, $b, $c] = CatalogListing::find($id)->photoGallery();
+
+        // Keep c then a (c becomes the cover), drop b, add one new photo at the end.
+        $this->post("$base/$id", ['_method' => 'PUT', 'keep_photos' => [2, 0], 'photos' => [UploadedFile::fake()->image('d.jpg', 320, 240)]], $accept)->assertOk();
+        $gallery = CatalogListing::find($id)->photoGallery();
+        $this->assertSame([$c, $a], array_slice($gallery, 0, 2));
+        $this->assertCount(3, $gallery);
+        $this->assertSame($c, CatalogListing::find($id)->photo_path);
+        Storage::disk('local')->assertMissing($b);
+
+        // A new photo can be placed first and become the cover.
+        $this->post("$base/$id", ['_method' => 'PUT', 'keep_photos' => json_encode(['n0', 0, 1, 2]), 'photos' => [UploadedFile::fake()->image('e.jpg', 320, 240)]], $accept)->assertOk();
+        $gallery = CatalogListing::find($id)->photoGallery();
+        $this->assertCount(4, $gallery);
+        $this->assertNotContains($gallery[0], [$c, $a]);
+        $this->assertSame($gallery[0], CatalogListing::find($id)->photo_path);
+        $this->assertSame([$c, $a], array_slice($gallery, 1, 2));
+
+        // A text-only edit leaves the photos alone; a stale position is refused.
+        $this->putJson("$base/$id", ['title' => 'Fictional reorder, renamed'])->assertOk();
+        $this->assertSame($gallery, CatalogListing::find($id)->photoGallery());
+        $this->putJson("$base/$id", ['keep_photos' => [7]])->assertStatus(422)->assertJsonValidationErrors(['keep_photos'], 'error.fields');
+    }
+
+    public function test_a_live_gallery_change_waits_for_review_and_approval_swaps_the_photos(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $mod = $this->staff('moderator');
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $accept = ['Accept' => 'application/json'];
+        Storage::disk('local')->put('catalog-listing-photos/live-1.jpg', 'one');
+        Storage::disk('local')->put('catalog-listing-photos/live-2.jpg', 'two');
+        $l = $this->listing($v, 'published', ['photo_paths' => ['catalog-listing-photos/live-1.jpg', 'catalog-listing-photos/live-2.jpg']]);
+
+        // Drop the first live photo and add a new one: private until approved.
+        $this->actingAs($owner)->post("$base/{$l->id}", ['_method' => 'PUT', 'keep_photos' => [1], 'photos' => [UploadedFile::fake()->image('new.jpg', 320, 240)]], $accept)->assertOk();
+        $this->assertSame(['catalog-listing-photos/live-1.jpg', 'catalog-listing-photos/live-2.jpg'], $l->fresh()->photoGallery());
+        $this->getJson("/api/v1/marketplace/listings/{$l->slug}")->assertJsonCount(2, 'data.photo_urls');
+        $pending = $this->getJson("$base/{$l->id}")->json('data.pending_revision');
+        $this->assertCount(2, $pending['photo_urls']);
+        $this->get("$base/{$l->id}/photo?i=0")->assertOk();
+        $this->assertSame('two', $this->get("$base/{$l->id}/photo?i=0")->streamedContent());
+
+        $queue = $this->actingAs($mod)->getJson('/api/v1/admin/marketplace/listings/queue')->json('data');
+        $this->assertCount(2, $queue[0]['photo_urls']);
+        $rev = $l->revisions()->first();
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listing-revisions/{$rev->id}/approve")->assertOk();
+
+        $live = $l->fresh()->photoGallery();
+        $this->assertSame('catalog-listing-photos/live-2.jpg', $live[0]);
+        $this->assertCount(2, $live);
+        $this->getJson("/api/v1/marketplace/listings/{$l->slug}")->assertJsonCount(2, 'data.photo_urls');
+        $this->assertSame('two', $this->get("/api/v1/marketplace/listings/{$l->slug}/photo?i=0")->streamedContent());
+        // The photo the change dropped is gone from storage.
+        Storage::disk('local')->assertMissing('catalog-listing-photos/live-1.jpg');
+    }
+
+    public function test_a_rejected_gallery_change_keeps_the_live_photos_and_deletes_only_the_new_files(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $mod = $this->staff('moderator');
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        Storage::disk('local')->put('catalog-listing-photos/live.jpg', 'live');
+        $l = $this->listing($v, 'published', ['photo_path' => 'catalog-listing-photos/live.jpg']);
+
+        $this->actingAs($owner)->post("$base/{$l->id}", ['_method' => 'PUT', 'photos' => [UploadedFile::fake()->image('new.jpg', 320, 240)]], ['Accept' => 'application/json'])->assertOk();
+        $staged = $l->revisions()->first()->data['photo_paths'];
+        $this->assertCount(2, $staged);
+
+        $rev = $l->revisions()->first();
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listing-revisions/{$rev->id}/reject", ['reason' => 'The new photo shows a phone number.'])->assertOk();
+        $this->assertSame(['catalog-listing-photos/live.jpg'], $l->fresh()->photoGallery());
+        Storage::disk('local')->assertExists('catalog-listing-photos/live.jpg');
+        Storage::disk('local')->assertMissing($staged[1]);
+    }
+
+    public function test_photos_of_a_listing_that_is_not_public_are_never_served_publicly(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        Storage::disk('local')->put('catalog-listing-photos/d1.jpg', 'x');
+        Storage::disk('local')->put('catalog-listing-photos/d2.jpg', 'y');
+        $draft = $this->listing($v, 'draft', ['photo_paths' => ['catalog-listing-photos/d1.jpg', 'catalog-listing-photos/d2.jpg']]);
+
+        $this->get("/api/v1/marketplace/listings/{$draft->slug}/photo?i=0")->assertNotFound();
+        $this->get("/api/v1/marketplace/listings/{$draft->slug}/photo?i=1")->assertNotFound();
+        // Another business owner cannot read them through the vendor routes either (hidden, as with every other business).
+        $stranger = $this->makeUser(['user']);
+        $this->vendor($stranger);
+        $this->actingAs($stranger)->get("/api/v1/vendor/businesses/{$v->id}/listings/{$draft->id}/photo?i=1")->assertNotFound();
+    }
+
+    // ---- video -------------------------------------------------------------
+
+    private function fakeVideo(string $name = 'tour.mp4', int $kb = 300, string $mime = 'video/mp4'): UploadedFile
+    {
+        return UploadedFile::fake()->create($name, $kb, $mime);
+    }
+
+    public function test_a_service_can_have_one_video_that_only_its_owner_sees_before_it_is_live(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $this->actingAs($owner);
+
+        $res = $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional video stay', 'video' => $this->fakeVideo()], ['Accept' => 'application/json'])->assertCreated();
+        $l = CatalogListing::find($res->json('data.id'));
+        $this->assertNotNull($l->video_path);
+        Storage::disk('local')->assertExists($l->video_path);
+        $this->assertNotNull($res->json('data.video_url'));
+        $this->get("$base/{$l->id}/video")->assertOk();
+
+        // Not public while it is a draft, and hidden from other businesses.
+        $this->get("/api/v1/marketplace/listings/{$l->slug}/video")->assertNotFound();
+        $stranger = $this->makeUser(['user']);
+        $this->vendor($stranger);
+        $this->actingAs($stranger)->get("$base/{$l->id}/video")->assertNotFound();
+    }
+
+    public function test_wrong_video_types_and_oversized_videos_are_refused_and_nothing_is_kept(): void
+    {
+        config(['marketplace.video.max_mb' => 1]);
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $accept = ['Accept' => 'application/json'];
+        $this->actingAs($owner);
+
+        $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional gif video', 'video' => $this->fakeVideo('clip.gif', 100, 'image/gif')], $accept)
+            ->assertStatus(422)->assertJsonPath('error.fields.video.0', 'Choose an MP4, WebM or MOV video.');
+        $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional big video', 'video' => $this->fakeVideo('big.mp4', 1500)], $accept)
+            ->assertStatus(422)->assertJsonPath('error.fields.video.0', 'The video must be 1 MB or smaller.');
+        $this->assertSame(0, CatalogListing::count());
+        $this->assertSame([], Storage::disk('local')->allFiles('catalog-listing-videos'));
+
+        foreach (['clip.webm' => 'video/webm', 'clip.mov' => 'video/quicktime'] as $name => $mime) {
+            $this->post($base, ['category' => 'pg-rentals', 'title' => "Fictional $name", 'video' => $this->fakeVideo($name, 100, $mime)], $accept)->assertCreated();
+        }
+    }
+
+    public function test_a_draft_video_can_be_replaced_or_removed_and_the_old_file_is_deleted(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        $accept = ['Accept' => 'application/json'];
+        $this->actingAs($owner);
+        $id = $this->post($base, ['category' => 'pg-rentals', 'title' => 'Fictional replace video', 'video' => $this->fakeVideo()], $accept)->json('data.id');
+        $first = CatalogListing::find($id)->video_path;
+
+        $this->post("$base/$id", ['_method' => 'PUT', 'video' => $this->fakeVideo('second.mp4')], $accept)->assertOk();
+        $second = CatalogListing::find($id)->video_path;
+        $this->assertNotSame($first, $second);
+        Storage::disk('local')->assertMissing($first);
+
+        // A text-only edit keeps it; removing it deletes the file; a new video and "remove" together contradict.
+        $this->putJson("$base/$id", ['title' => 'Fictional replace video, renamed'])->assertOk();
+        $this->assertSame($second, CatalogListing::find($id)->video_path);
+        $this->post("$base/$id", ['_method' => 'PUT', 'remove_video' => '1', 'video' => $this->fakeVideo('third.mp4')], $accept)->assertStatus(422);
+        $this->putJson("$base/$id", ['remove_video' => true])->assertOk()->assertJsonPath('data.video_url', null);
+        Storage::disk('local')->assertMissing($second);
+    }
+
+    public function test_a_video_added_to_a_live_service_waits_for_review_then_streams_publicly_with_seeking(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $mod = $this->staff('moderator');
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        Storage::disk('local')->put('catalog-listing-photos/live.jpg', 'live');
+        $l = $this->listing($v, 'published', ['photo_path' => 'catalog-listing-photos/live.jpg']);
+
+        $this->actingAs($owner)->post("$base/{$l->id}", ['_method' => 'PUT', 'video' => $this->fakeVideo()], ['Accept' => 'application/json'])->assertOk();
+        $this->assertNull($l->fresh()->video_path);
+        $this->get("/api/v1/marketplace/listings/{$l->slug}/video")->assertNotFound();
+        $this->assertNotNull($this->getJson("$base/{$l->id}")->json('data.pending_revision.video_url'));
+        $queue = $this->actingAs($mod)->getJson('/api/v1/admin/marketplace/listings/queue')->json('data');
+        $this->assertNotNull($queue[0]['video_url']);
+        $rev = $l->revisions()->first();
+        $this->actingAs($mod)->get("/api/v1/admin/marketplace/listing-revisions/{$rev->id}/video")->assertOk();
+
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listing-revisions/{$rev->id}/approve")->assertOk();
+        $path = $l->fresh()->video_path;
+        $this->assertNotNull($path);
+        $this->getJson("/api/v1/marketplace/listings/{$l->slug}")->assertJsonPath('data.video_url', fn ($url) => str_contains((string) $url, "/marketplace/listings/{$l->slug}/video"));
+        Storage::disk('local')->put($path, str_repeat('v', 1000)); // fake uploads are empty; seeking needs real bytes
+        $this->get("/api/v1/marketplace/listings/{$l->slug}/video")->assertOk()->assertHeader('Accept-Ranges', 'bytes');
+        $this->get("/api/v1/marketplace/listings/{$l->slug}/video", ['Range' => 'bytes=0-99'])->assertStatus(206)->assertHeader('Content-Length', '100');
+    }
+
+    public function test_a_rejected_video_change_keeps_the_live_video_and_deletes_only_the_new_file(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $mod = $this->staff('moderator');
+        $base = "/api/v1/vendor/businesses/{$v->id}/listings";
+        Storage::disk('local')->put('catalog-listing-videos/live.mp4', 'live video');
+        $l = $this->listing($v, 'published', ['video_path' => 'catalog-listing-videos/live.mp4']);
+
+        $this->actingAs($owner)->post("$base/{$l->id}", ['_method' => 'PUT', 'video' => $this->fakeVideo('new.mp4')], ['Accept' => 'application/json'])->assertOk();
+        $staged = $l->revisions()->first()->data['video_path'];
+        $this->assertNotSame('catalog-listing-videos/live.mp4', $staged);
+
+        $rev = $l->revisions()->first();
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listing-revisions/{$rev->id}/reject", ['reason' => 'The video shows a phone number.'])->assertOk();
+        $this->assertSame('catalog-listing-videos/live.mp4', $l->fresh()->video_path);
+        Storage::disk('local')->assertExists('catalog-listing-videos/live.mp4');
+        Storage::disk('local')->assertMissing($staged);
+
+        // A live service may drop its video through review; approval removes the file.
+        $this->actingAs($owner)->putJson("$base/{$l->id}", ['remove_video' => true])->assertOk();
+        $rev = $l->revisions()->where('status', 'pending')->first();
+        $this->actingAs($mod)->postJson("/api/v1/admin/marketplace/listing-revisions/{$rev->id}/approve")->assertOk();
+        $this->assertNull($l->fresh()->video_path);
+        Storage::disk('local')->assertMissing('catalog-listing-videos/live.mp4');
     }
 }

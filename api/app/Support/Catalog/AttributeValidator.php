@@ -28,6 +28,10 @@ class AttributeValidator
 
         /** @var CatalogFieldDefinition $field */
         foreach ($fields as $key => $field) {
+            // A field that does not apply to the chosen type (e.g. BHK for a plot) is neither required nor stored.
+            if (! $field->appliesTo($values)) {
+                continue;
+            }
             $present = array_key_exists($key, $values) && $values[$key] !== null && $values[$key] !== '';
 
             if (! $present) {
@@ -66,6 +70,14 @@ class AttributeValidator
                 case 'select':
                     if (! is_string($value) || ! in_array($value, $options, true)) {
                         $errors["attributes.$key"] = ["{$field->label} must be one of the allowed options."];
+                    } else {
+                        $clean[$key] = $value;
+                    }
+                    break;
+                case 'date':
+                    $date = is_string($value) ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value) : false;
+                    if (! $date || $date->format('Y-m-d') !== $value) {
+                        $errors["attributes.$key"] = ["{$field->label} must be a date (YYYY-MM-DD)."];
                     } else {
                         $clean[$key] = $value;
                     }

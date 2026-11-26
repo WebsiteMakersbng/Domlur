@@ -24,6 +24,10 @@ export function VendorOnboard() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!form.phone.trim() && !form.email.trim()) {
+      setError('Add a phone number or an email so we can verify and reach you.');
+      return;
+    }
     setBusy(true);
     try {
       await vendorApi.onboard({
@@ -47,26 +51,32 @@ export function VendorOnboard() {
 
       <form onSubmit={submit} className="mt-6 space-y-4 rounded-xl border border-brand-hairline bg-brand-surface p-5">
         {error && <Notice tone="red">{error}</Notice>}
+        {(categories.isError || localities.isError) && (
+          <Notice tone="red" title="We could not load the form options.">
+            Categories and localities are needed to create a business.{' '}
+            <button type="button" onClick={() => { void categories.refetch(); void localities.refetch(); }} className="font-semibold text-brand-navy underline">Try again</button>
+          </Notice>
+        )}
 
         <Field label="Business name" htmlFor="ob-name">
-          <input id="ob-name" required minLength={2} value={form.name} onChange={(e) => set('name', e.target.value)} className={INPUT} />
+          <input id="ob-name" required minLength={2} maxLength={150} value={form.name} onChange={(e) => set('name', e.target.value)} className={INPUT} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Main category" htmlFor="ob-cat">
             <select id="ob-cat" required value={form.category} onChange={(e) => set('category', e.target.value)} className={INPUT}>
-              <option value="">Choose…</option>
+              <option value="">{categories.isLoading ? 'Loading…' : 'Choose…'}</option>
               {categories.data?.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
             </select>
           </Field>
           <Field label="Locality" htmlFor="ob-loc">
             <select id="ob-loc" required value={form.locality_id} onChange={(e) => set('locality_id', e.target.value)} className={INPUT}>
-              <option value="">Choose…</option>
+              <option value="">{localities.isLoading ? 'Loading…' : 'Choose…'}</option>
               {localities.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
             </select>
           </Field>
         </div>
         <Field label="About your business" htmlFor="ob-desc" hint="Do not put phone numbers or emails here — contact details go in the private fields below.">
-          <textarea id="ob-desc" rows={3} value={form.description} onChange={(e) => set('description', e.target.value)} className={INPUT} />
+          <textarea id="ob-desc" rows={3} maxLength={2000} value={form.description} onChange={(e) => set('description', e.target.value)} className={INPUT} />
         </Field>
 
         <fieldset className="space-y-3 rounded-lg bg-brand-canvas p-4">
@@ -76,7 +86,7 @@ export function VendorOnboard() {
               <input id="ob-phone" inputMode="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} className={INPUT} />
             </Field>
             <Field label="Email" htmlFor="ob-email">
-              <input id="ob-email" type="email" value={form.email} onChange={(e) => set('email', e.target.value)} className={INPUT} />
+              <input id="ob-email" type="email" maxLength={150} value={form.email} onChange={(e) => set('email', e.target.value)} className={INPUT} />
             </Field>
           </div>
           <p className="text-xs text-brand-muted">Add at least one. It is never shown publicly. Paying customers may be shown it later, only with your consent.</p>

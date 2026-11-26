@@ -31,7 +31,7 @@ export function BrandLogo({ inverted = false, compact = false }: { inverted?: bo
               which clears the 3:1 large-text bar there. */}
           <span className={inverted ? 'text-brand-amber-bright' : 'text-brand-amber'}>.com</span>
         </span>
-        <span className={`mt-1 text-[11px] font-medium ${inverted ? 'text-white/70' : 'text-brand-navy/80'}`}>
+        <span className={`mt-1 text-xs font-medium ${inverted ? 'text-white/70' : 'text-brand-navy/80'}`}>
           Your Local Guide
         </span>
       </span>

@@ -19,9 +19,12 @@ use App\Services\Marketplace\Billing\CustomerEntitlementService;
 use App\Services\Marketplace\Billing\ExpiryReminderService;
 use App\Services\Marketplace\Billing\SandboxGateway;
 use Database\Seeders\MarketplaceCategorySeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
 
 /**
  * Slice 3 — sandbox billing: customer and vendor 30-day plans, signed webhooks, renewal, reminders.
@@ -61,7 +64,7 @@ class MarketplaceBillingTest extends ApiTestCase
         return $v;
     }
 
-    private function listing(Vendor $v = null): CatalogListing
+    private function listing(?Vendor $v = null): CatalogListing
     {
         static $n = 0;
         $n++;
@@ -103,7 +106,7 @@ class MarketplaceBillingTest extends ApiTestCase
         return $this->call('POST', '/api/v1/marketplace/billing/webhooks/sandbox', [], [], [], $headers + ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], $body);
     }
 
-    private function pay(MarketplaceOrder $o, string $eventId = null): void
+    private function pay(MarketplaceOrder $o, ?string $eventId = null): void
     {
         $this->deliver($this->event($eventId ?? 'evt_'.uniqid(), 'payment.paid', $o))->assertOk();
     }
@@ -170,6 +173,7 @@ class MarketplaceBillingTest extends ApiTestCase
     {
         Carbon::setTestNow('2026-12-01 10:00:00');
         $u = $this->makeUser(['user']);
+        $biller = $this->makeUser(['billing']);
         $o = $this->customerOrder($u);
         $this->pay($o);
 
@@ -180,6 +184,7 @@ class MarketplaceBillingTest extends ApiTestCase
         $this->assertSame('paid', $o->fresh()->status);
         $this->assertNotNull($o->fresh()->fulfilled_at);
         $this->assertTrue(Notification::where('user_id', $u->id)->where('title', 'Payment received')->exists());
+        $this->assertTrue(Notification::where('user_id', $biller->id)->where('title', 'Plan payment received')->exists());
     }
 
     public function test_pending_payment_grants_nothing_and_paid_later_does(): void
@@ -347,6 +352,128 @@ class MarketplaceBillingTest extends ApiTestCase
     {
         $o = $this->customerOrder($this->makeUser(['user']));
         $this->actingAs($this->makeUser(['user']))->getJson("/api/v1/marketplace/billing/orders/{$o->uuid}")->assertNotFound();
+    }
+
+    // ---- audit 2026-11-25: server-side pricing, plan choice, plans switched off ----
+
+    public function test_the_database_refuses_one_gateway_payment_settling_two_orders(): void
+    {
+        $first = $this->customerOrder($this->makeUser(['tenant']));
+        $second = $this->customerOrder($this->makeUser(['tenant']));
+        $first->update(['provider_payment_id' => 'pay_fictional_1']);
+
+        // Unpaid orders (no payment id yet) can coexist; a reused payment id cannot.
+        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+        $second->update(['provider_payment_id' => 'pay_fictional_1']);
+    }
+
+    public function test_the_client_cannot_set_the_price_status_or_plan_of_an_order(): void
+    {
+        $u = $this->makeUser(['user']);
+        $res = $this->actingAs($u)->postJson('/api/v1/marketplace/billing/customer/orders', [
+            'amount_paise' => 1, 'price_paise' => 1, 'currency' => 'USD', 'status' => 'paid', 'plan' => 'vendor_30d', 'plan_id' => 999,
+            'fulfilled_at' => now()->toIso8601String(), 'user_id' => 999, 'vendor_id' => 1,
+        ])->assertCreated();
+
+        $o = MarketplaceOrder::where('uuid', $res->json('data.id'))->firstOrFail();
+        $plan = \App\Models\MarketplacePlan::where('code', 'customer_30d')->firstOrFail();
+        $this->assertSame($plan->id, $o->plan_id);
+        $this->assertSame($plan->price_paise, $o->amount_paise);
+        $this->assertSame('INR', $o->currency);
+        $this->assertSame('created', $o->status);
+        $this->assertSame($u->id, $o->user_id);
+        $this->assertNull($o->vendor_id);
+        $this->assertNull($o->fulfilled_at);
+        $this->assertSame(0, CustomerEntitlement::count());
+
+        // A paid event for the price the client tried to sneak in is refused.
+        $this->deliver($this->event('evt_cheap', 'payment.paid', $o, ['amount' => 1]))->assertOk()->assertJsonPath('data.outcome', 'amount_or_currency_mismatch');
+        $this->assertSame(0, CustomerEntitlement::count());
+    }
+
+    public function test_a_vendor_can_only_buy_an_active_vendor_plan(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        \App\Models\MarketplacePlan::where('code', 'vendor_lite_30d')->update(['is_active' => false]);
+
+        foreach (['customer_30d', 'vendor_lite_30d', 'no_such_plan'] as $code) {
+            $this->actingAs($owner)->postJson("/api/v1/vendor/businesses/{$v->id}/billing/orders", ['plan' => $code])
+                ->assertStatus(422)->assertJsonPath('error.code', 'invalid_plan');
+        }
+        $this->assertSame(0, MarketplaceOrder::count());
+
+        $this->actingAs($owner)->postJson("/api/v1/vendor/businesses/{$v->id}/billing/orders", ['plan' => 'vendor_30d'])->assertCreated()
+            ->assertJsonPath('data.plan', 'vendor_30d')->assertJsonPath('data.amount_paise', 99900);
+    }
+
+    public function test_an_open_order_is_not_reused_after_the_price_changes(): void
+    {
+        $u = $this->makeUser(['user']);
+        $first = $this->customerOrder($u);
+        $this->assertSame($first->id, $this->customerOrder($u)->id); // double tap: same order
+
+        \App\Models\MarketplacePlan::where('code', 'customer_30d')->update(['price_paise' => 14900]);
+        $second = $this->customerOrder($u);
+        $this->assertNotSame($first->id, $second->id);
+        $this->assertSame(14900, $second->amount_paise);
+    }
+
+    public function test_billing_pages_still_load_when_staff_switch_every_plan_off(): void
+    {
+        $u = $this->makeUser(['user']);
+        $this->pay($this->customerOrder($u));
+        $owner = $this->makeUser(['user']);
+        $v = $this->vendor($owner);
+        $this->pay($this->vendorOrder($owner, $v));
+        \App\Models\MarketplacePlan::query()->update(['is_active' => false]);
+
+        // Was a 500: the summary asked for a default plan that no longer existed.
+        $this->actingAs($u)->getJson('/api/v1/marketplace/billing/customer')->assertOk()
+            ->assertJsonPath('data.plan', null)->assertJsonPath('data.renewal', null)
+            ->assertJsonPath('data.access.state', 'active')->assertJsonCount(1, 'data.orders');
+        $this->actingAs($owner)->getJson("/api/v1/vendor/businesses/{$v->id}/billing")->assertOk()
+            ->assertJsonPath('data.plan', null)->assertJsonPath('data.renewal', null)->assertJsonCount(0, 'data.plans')
+            ->assertJsonPath('data.access.state', 'active');
+
+        // Nothing new can be bought, and existing access is untouched.
+        $this->actingAs($u)->postJson('/api/v1/marketplace/billing/customer/orders')->assertStatus(503)->assertJsonPath('error.code', 'plan_unavailable');
+        $this->actingAs($owner)->postJson("/api/v1/vendor/businesses/{$v->id}/billing/orders")->assertStatus(503)->assertJsonPath('error.code', 'plan_unavailable');
+        $this->assertSame(1, CustomerEntitlement::count());
+    }
+
+    public function test_billing_history_never_shows_another_payers_orders(): void
+    {
+        $a = $this->makeUser(['user']);
+        $b = $this->makeUser(['user']);
+        $this->pay($this->customerOrder($a));
+        $this->customerOrder($b);
+
+        $orders = $this->actingAs($b)->getJson('/api/v1/marketplace/billing/customer')->assertOk()->json('data.orders');
+        $this->assertCount(1, $orders);
+        $this->assertSame('created', $orders[0]['status']);
+        $this->assertSame('unpaid', $this->actingAs($b)->getJson('/api/v1/marketplace/billing/customer')->json('data.access.state'));
+    }
+
+    public function test_a_replayed_paid_event_with_a_forged_signature_or_another_orders_id_grants_nothing(): void
+    {
+        $a = $this->makeUser(['user']);
+        $b = $this->makeUser(['user']);
+        $oa = $this->customerOrder($a);
+        $ob = $this->customerOrder($b);
+        $body = $this->event('evt_real', 'payment.paid', $oa);
+        $this->deliver($body)->assertOk();
+
+        // Re-pointing the captured event at B's order changes the body, so the old signature no longer matches.
+        $forged = str_replace($oa->provider_order_id, $ob->provider_order_id, $body);
+        $this->deliver($forged, SandboxGateway::sign($body, self::SECRET))->assertStatus(400);
+        $this->deliver($forged, SandboxGateway::sign($forged, 'guessed-secret'))->assertStatus(400);
+        // The exact replay is a duplicate.
+        $this->deliver($body)->assertOk()->assertJsonPath('data.code', 'duplicate');
+
+        $this->assertSame('paid', $oa->fresh()->status);
+        $this->assertSame('created', $ob->fresh()->status);
+        $this->assertSame([$a->id], CustomerEntitlement::pluck('user_id')->all());
     }
 
     // ---- renewal -----------------------------------------------------------
@@ -688,13 +815,14 @@ class MarketplaceBillingTest extends ApiTestCase
         $this->boughtAt('2026-12-01 10:00:00', $good);
 
         // A real mail transport that refuses one address while "down" and records every delivery.
-        $transport = new class extends \Symfony\Component\Mailer\Transport\AbstractTransport {
+        $transport = new class extends AbstractTransport
+        {
             public bool $down = true;
 
             /** @var string[] */
             public array $delivered = [];
 
-            protected function doSend(\Symfony\Component\Mailer\SentMessage $message): void
+            protected function doSend(SentMessage $message): void
             {
                 $to = $message->getEnvelope()->getRecipients()[0]->getAddress();
                 if ($this->down && $to === 'bad@example.test') {
@@ -751,7 +879,7 @@ class MarketplaceBillingTest extends ApiTestCase
         $this->artisan('marketplace:billing:remind-expiring')->assertSuccessful();
         Mail::assertSent(PlanExpiryReminderMail::class, 1);
 
-        $event = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'marketplace:billing:remind-expiring'));
+        $event = collect(app(Schedule::class)->events())->first(fn ($e) => str_contains($e->command, 'marketplace:billing:remind-expiring'));
         $this->assertNotNull($event);
         $this->assertSame('0 * * * *', $event->expression);
     }

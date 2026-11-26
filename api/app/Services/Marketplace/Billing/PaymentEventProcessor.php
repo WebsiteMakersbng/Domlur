@@ -28,8 +28,7 @@ class PaymentEventProcessor
         private CustomerEntitlementService $customerAccess,
         private AuditLogger $audit,
         private NotificationDispatcher $notifications,
-    ) {
-    }
+    ) {}
 
     /** @return array{http:int, body:array<string,mixed>} */
     public function ingest(string $rawBody, ?string $signature): array
@@ -169,6 +168,7 @@ class PaymentEventProcessor
                 'We received your payment, but your business is not active right now, so the plan cannot be used until it is reinstated. Please contact support.');
         }
         $this->audit->log('marketplace.order_paid', $payer, $order, ['plan' => $plan->code, 'ends_at' => $window->ends_at->toIso8601String()]);
+        $this->notifications->notifyStaff('marketplace.billing.view', 'Plan payment received', "{$payer->name} paid for the {$plan->code} plan (order #{$order->id}).");
         $this->notifications->notify($payer, 'marketplace', 'Payment received',
             'Your plan is active until '.$window->ends_at->copy()->timezone('Asia/Kolkata')->format('j M Y, g:i A').' IST.');
     }

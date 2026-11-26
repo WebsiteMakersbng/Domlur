@@ -27,6 +27,23 @@ class MarketplaceThrottleIsolationTest extends ApiTestCase
             'email' => 'absent@example.test', 'password' => 'FictionalPassword123',
         ])->assertStatus(429);
     }
+
+    public function test_pictures_do_not_consume_the_page_data_allowance(): void
+    {
+        config(['marketplace.enabled' => true, 'marketplace.rate_limits.public_per_minute' => 2, 'marketplace.rate_limits.media_per_minute' => 3]);
+
+        // Three picture requests (missing pictures still count) leave both page-data requests available.
+        $this->getJson('/api/v1/marketplace/listings/missing-listing/photo')->assertNotFound();
+        $this->getJson('/api/v1/marketplace/banners/999/image')->assertNotFound();
+        $this->getJson('/api/v1/marketplace/listings/missing-listing/photo')->assertNotFound();
+        $this->getJson('/api/v1/marketplace/categories')->assertOk();
+        $this->getJson('/api/v1/marketplace/categories')->assertOk();
+
+        // Each allowance still has a ceiling.
+        $this->getJson('/api/v1/marketplace/categories')->assertStatus(429);
+        $this->getJson('/api/v1/marketplace/banners/999/image')->assertStatus(429);
+    }
+
     public function test_vendor_reads_do_not_consume_onboarding_or_report_attempts(): void
     {
         config(['marketplace.enabled' => true]);

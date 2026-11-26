@@ -31,13 +31,14 @@ class BillingController extends Controller
     public function customer(Request $request)
     {
         $user = $request->user();
-        $plan = $this->orders->plan('customer');
+        // Null when staff have switched the customer plan off: the pass state and payment history must still load.
+        $plan = $this->orders->defaultPlan('customer');
         $latestEnd = CustomerEntitlement::where('user_id', $user->id)->where('status', 'active')->max('ends_at');
 
         return ApiResponse::ok([
-            'plan' => BillingPresenter::plan($plan),
+            'plan' => $plan ? BillingPresenter::plan($plan) : null,
             'access' => $this->access->summary($user),
-            'renewal' => BillingPresenter::renewalPreview($plan, $latestEnd),
+            'renewal' => $plan ? BillingPresenter::renewalPreview($plan, $latestEnd) : null,
             'orders' => MarketplaceOrder::with('plan')->where('user_id', $user->id)->where('audience', 'customer')->latest('id')->limit(10)->get()->map(fn ($o) => BillingPresenter::order($o))->values(),
         ]);
     }

@@ -1,13 +1,14 @@
 import { Link } from 'react-router-dom';
+import { House } from 'lucide-react';
 import type { Listing } from '@/types/models';
 import { formatRupees, isVideoUrl } from '@/lib/format';
 
 const TYPE_COLORS: Record<string, string> = {
-  flat: 'bg-brand-type-flat/10 text-brand-type-flat',
-  flatmate: 'bg-brand-type-flatmate/10 text-brand-type-flatmate',
-  room: 'bg-brand-type-room/10 text-brand-type-room',
-  pg: 'bg-brand-type-pg/10 text-brand-type-pg',
-  building: 'bg-brand-type-building/10 text-brand-type-building',
+  flat: 'bg-brand-type-flat/10 text-blue-800',
+  flatmate: 'bg-brand-type-flatmate/10 text-amber-900',
+  room: 'bg-brand-type-room/10 text-violet-800',
+  pg: 'bg-brand-type-pg/10 text-emerald-800',
+  building: 'bg-brand-type-building/10 text-orange-900',
 };
 
 export function ListingCard({ listing }: { listing: Listing }) {
@@ -19,7 +20,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
   return (
     <Link
       to={`/listings/${listing.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-brand-hairline bg-brand-surface transition-shadow hover:shadow-lg"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-brand-hairline bg-brand-surface transition-shadow hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-brand-canvas">
         {photo ? (
@@ -40,7 +41,7 @@ export function ListingCard({ listing }: { listing: Listing }) {
             />
           )
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-sm text-brand-muted">No photo</div>
+          <div className="grid h-full w-full place-items-center bg-gradient-to-br from-brand-navy-soft to-brand-amber-soft text-brand-navy"><House size={44} strokeWidth={1.4} aria-hidden className="opacity-70" /><span className="sr-only">No photo</span></div>
         )}
         {photo && isVideoUrl(photo) && (
           <span className="absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-brand-charcoal/70 text-white">

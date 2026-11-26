@@ -21,7 +21,7 @@ class MeController extends Controller
     {
         $data = $request->validate([
             'name' => ['sometimes', 'string', 'max:150'],
-            'email' => ['sometimes', 'nullable', 'email', 'max:150'],
+            'email' => ['sometimes', 'nullable', 'email', 'max:150', Rule::unique('users', 'email')->ignore($request->user()->id)],
             'phone' => [
                 'sometimes', 'required', 'string', 'regex:/^\d{10}$/',
                 Rule::unique('users', 'phone')->ignore($request->user()->id),

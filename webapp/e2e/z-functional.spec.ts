@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page, type APIRequestContext } from '@playwright/test';
@@ -29,10 +30,10 @@ test.beforeAll(() => {
 });
 for (const [role, routes] of Object.entries({
   tenant: ['/saved', '/interested', '/applications', '/visits', '/messages', '/notifications', '/profile', '/tenant', '/pass'],
-  moderator: ['/admin/vendors', '/admin/listing-review', '/admin/banner-review', '/admin/pm-applications', '/admin/listings', '/admin/users', '/admin/reviews', '/admin/coupons', '/admin/settings', '/admin/reports', '/admin/audit-log'],
+  moderator: ['/admin/vendors', '/admin/listing-review', '/admin/services', '/admin/banner-review', '/admin/pm-applications', '/admin/listings', '/admin/users', '/admin/reviews', '/admin/coupons', '/admin/settings', '/admin/reports', '/admin/audit-log'],
   support: ['/admin/vendors', '/admin/marketplace-reports'],
-  billing: ['/admin/vendors'],
-  super_admin: ['/admin/vendors', '/admin/listing-review', '/admin/banner-review', '/admin/marketplace-reports', '/admin/audit-log'],
+  billing: ['/admin/vendors', '/admin/marketplace-orders'],
+  super_admin: ['/admin/vendors', '/admin/listing-review', '/admin/services', '/admin/banner-review', '/admin/marketplace-reports', '/admin/marketplace-orders', '/admin/marketplace-plans', '/admin/audit-log'],
   property_manager: ['/pm', '/pm/listings', '/pm/leads', '/pm/applications', '/pm/tenants', '/pm/dues', '/pm/kyc', '/pm/reviews', '/pm/technicians', '/pm/maintenance', '/pm/announcements', '/pm/visits', '/pm/reports'],
 })) {
   test(`${role}: authorized route sweep at mobile width`, async ({ page, request }) => {
@@ -76,6 +77,91 @@ for (const signedIn of [false, true]) {
     expect(await leads.text()).toContain(`Fictional enquiry ${signedIn}`);
   });
 }
+
+test('property photo is visible to moderation while pending and to visitors after approval', async ({ page, request, browser }, testInfo) => {
+  test.setTimeout(120000);
+  const title = `Fictional Property Photo Review ${randomUUID().slice(0, 8)}`;
+  const photo = resolve(process.cwd(), 'public/demo/pg-room.webp');
+  await login(page, request, 'property_manager@functional.test');
+  await page.goto('/pm/listings');
+  await page.getByRole('button', { name: '+ New listing', exact: true }).click();
+  const form = page.locator('form').filter({ hasText: 'Photos or short video clips' });
+  await form.getByRole('combobox').filter({ has: page.getByRole('option', { name: 'Flat', exact: true }) }).selectOption('flat');
+  await form.getByRole('combobox').filter({ has: page.getByRole('option', { name: 'Domlur', exact: true }) }).selectOption({ label: 'Domlur' });
+  await form.getByPlaceholder(/^Title/).fill(title);
+  await form.getByPlaceholder('Rent (₹/month)').fill('27500');
+  await form.getByPlaceholder('BHK').fill('2');
+  await form.locator('input[type=file]').setInputFiles(photo);
+  await form.getByRole('button', { name: 'Submit for review' }).click();
+
+  const ownerLink = page.getByRole('link', { name: title, exact: true });
+  const ownerRow = ownerLink.locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
+  await expect(ownerRow.getByText('pending', { exact: true })).toBeVisible();
+  const detailPath = await ownerLink.getAttribute('href');
+  expect(detailPath).toMatch(/^\/listings\/\d+$/);
+  await page.screenshot({ path: testInfo.outputPath('property-pending.png') });
+
+  const visitorContext = await browser.newContext();
+  const staffContext = await browser.newContext();
+  try {
+    const visitor = await visitorContext.newPage();
+    await visitor.goto(`/browse?type=flat&q=${encodeURIComponent(title)}`);
+    await expect(visitor.getByText('No properties match these filters')).toBeVisible();
+    await visitor.goto(detailPath!);
+    await expect(visitor.getByText('Listing not found.', { exact: true })).toBeVisible();
+
+    const staff = await staffContext.newPage();
+    await login(staff, request, 'moderator@functional.test');
+    await staff.goto('/admin/listings');
+    const openPending = async () => {
+      await staff.getByRole('cell', { name: 'All property managers', exact: true }).click();
+      await staff.getByLabel('Filter by listing status').selectOption('pending');
+    };
+    const media = staff.waitForResponse((response) => /\/api\/v1\/listings\/\d+\/photos\/\d+$/.test(new URL(response.url()).pathname));
+    await openPending();
+    const reviewRow = staff.getByRole('link', { name: title, exact: true })
+      .locator('xpath=ancestor::div[contains(@class,"rounded-xl")][1]');
+    const thumbnail = reviewRow.getByRole('img', { name: `Photo for ${title}` });
+    await expect(thumbnail).toBeVisible();
+    await expect.poll(() => thumbnail.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const reviewMedia = await media;
+    expect(reviewMedia.headers()['content-type']).toContain('image/webp');
+    expect((await visitor.request.get(reviewMedia.url())).status()).toBe(404);
+    await staff.screenshot({ path: testInfo.outputPath('property-admin-photo.png') });
+
+    await reviewRow.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(reviewRow).toHaveCount(0);
+    await staff.reload();
+    await openPending();
+    await staff.getByLabel('Filter by listing status').selectOption('approved');
+    await expect(reviewRow.getByText('approved', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(ownerRow.getByText('approved', { exact: true })).toBeVisible();
+    await staff.screenshot({ path: testInfo.outputPath('property-admin-approved.png') });
+
+    await visitor.goto('/');
+    await visitor.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'House/Flat' }).click();
+    await visitor.getByLabel('Search listings').fill(title);
+    await visitor.getByRole('button', { name: 'Search', exact: true }).click();
+    await visitor.locator('main li').filter({ has: visitor.getByRole('heading', { name: title, exact: true }) })
+      .getByRole('link', { name: 'View details' }).click();
+    await expect(visitor).toHaveURL(new RegExp(detailPath! + '$'));
+    await visitor.reload();
+    await expect(visitor.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await expect(visitor.locator('main')).toContainText('₹27,500');
+    await expect(visitor.locator('main')).toContainText('Domlur, Bengaluru');
+    await expect(visitor.locator('main')).toContainText('Flat Available');
+    const publishedPhoto = visitor.getByRole('region', { name: 'Photos' }).getByRole('img', { name: title });
+    await expect(publishedPhoto).toBeVisible();
+    await expect.poll(() => publishedPhoto.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const response = await visitor.request.get((await publishedPhoto.getAttribute('src'))!);
+    expect(response.headers()['content-type']).toContain('image/webp');
+    expect(await response.body()).toEqual(readFileSync(photo));
+    await visitor.screenshot({ path: testInfo.outputPath('property-public-photo.png') });
+  } finally {
+    await Promise.all([visitorContext.close(), staffContext.close()]);
+  }
+});
 
 test('vendor onboarding, verification, paid plan, service rejection/correction/publication', async ({ page, request, browser }) => {
   test.setTimeout(120000);
@@ -255,4 +341,37 @@ test('banner upload, rejection, correction, approval and public artwork', async 
   await page.goto('/');
   await expect(page.getByAltText('Fictional blue promotional strip with no contact details')).toBeVisible();
   await context.close();
+});
+
+test('staff change a plan price and the public pricing shows it; the services list filters by status', async ({ page, request }) => {
+  const priceOf = async (code: string) => {
+    const plans = (await (await request.get(`${API}/marketplace/billing/plans`)).json()).data as { code: string; price: string }[];
+    return plans.find((p) => p.code === code)?.price;
+  };
+  await login(page, request, 'super_admin@functional.test');
+  await page.goto('/admin/marketplace-plans');
+  const row = page.getByRole('listitem').filter({ hasText: 'vendor_lite_30d' });
+  const editAndSave = async (price: string) => {
+    await row.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByLabel('Price (INR)').fill(price);
+    await page.getByRole('button', { name: 'Save plan' }).click();
+    await expect(row).toContainText(`₹${price}.00`);
+  };
+  const before = await priceOf('vendor_lite_30d');
+  expect(before).toBeTruthy();
+  try {
+    await editAndSave('525');
+    expect(await priceOf('vendor_lite_30d')).toBe('₹525.00');
+  } finally {
+    // Put the price back for anything that runs after this.
+    await editAndSave(before!.replace(/[₹,]/g, '').replace(/\.00$/, ''));
+  }
+  expect(await priceOf('vendor_lite_30d')).toBe(before);
+
+  await page.goto('/admin/services');
+  await page.getByLabel('Status').selectOption('published');
+  await expect(page.locator('main')).not.toContainText('Something went wrong');
+  const rows = page.locator('main li');
+  await expect.poll(() => rows.count()).toBeGreaterThan(0);
+  for (const text of await rows.allInnerTexts()) expect(text.toLowerCase()).not.toMatch(/\bdraft\b|pending review/);
 });

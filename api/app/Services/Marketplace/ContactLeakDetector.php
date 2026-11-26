@@ -9,10 +9,21 @@ namespace App\Services\Marketplace;
  */
 class ContactLeakDetector
 {
-    /** @return array<int, string> flag names found across all given strings */
-    public static function scan(?string ...$texts): array
+    /**
+     * @param  string|array<mixed>|null  ...$texts  strings, or a listing's attribute values: free-text fields are public too, so a
+     *                                              phone number typed there is flagged. Numbers are skipped (prices would look like phones).
+     * @return array<int, string> flag names found across all given values
+     */
+    public static function scan(mixed ...$texts): array
     {
-        $text = implode("\n", array_filter($texts, fn ($t) => $t !== null && $t !== ''));
+        $strings = [];
+        array_walk_recursive($texts, function ($v) use (&$strings) {
+            if (is_string($v)) {
+                $strings[] = $v;
+            }
+        });
+        // " | " between values so digits from two separate fields never join into one fake phone number.
+        $text = implode(' | ', array_filter($strings, fn ($t) => $t !== ''));
         $flags = [];
 
         // 8+ digits allowing spaces, dashes, dots, brackets and a leading +country code.

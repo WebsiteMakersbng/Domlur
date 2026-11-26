@@ -46,3 +46,10 @@ body {
   background-color: var(--color-brand-canvas);
   color: var(--color-brand-ink);
 }
+
+/* Leaflet stacks its tiles and controls up to z-index 1000. Keep every map in its own stacking context so it can never
+   draw over the sticky header (z-100), menus or dialogs while the page scrolls. */
+.leaflet-container {
+  isolation: isolate;
+  z-index: 0;
+}

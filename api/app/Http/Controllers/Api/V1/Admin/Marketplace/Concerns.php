@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Admin\Marketplace;
 
 use App\Models\User;
 use App\Models\Vendor;
+use App\Services\Notifications\NotificationDispatcher;
 use App\Support\ApiResponse;
 use Illuminate\Http\Request;
 
@@ -41,7 +42,7 @@ trait Concerns
 
     protected function notifyMembers(Vendor $vendor, string $title, string $message): void
     {
-        $dispatcher = app(\App\Services\Notifications\NotificationDispatcher::class);
+        $dispatcher = app(NotificationDispatcher::class);
         $vendor->members->each(fn (User $u) => $dispatcher->notify($u, 'marketplace', $title, $message));
     }
 }

@@ -73,6 +73,10 @@ export function Login() {
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
+    if (password !== passwordConfirmation) {
+      setError('The two passwords do not match.');
+      return;
+    }
     return run(async () => finish(await authApi.register(name, email, password, passwordConfirmation)));
   };
 
@@ -117,14 +121,14 @@ export function Login() {
           </div>
         )}
 
-        {error && <p className="mb-4 rounded-lg bg-brand-danger/10 p-3 text-sm text-brand-danger">{error}</p>}
+        {error && <p role="alert" className="mb-4 rounded-lg bg-brand-danger/10 p-3 text-sm text-brand-danger">{error}</p>}
 
         {step === 'login' && (
           <form onSubmit={handleLogin} className="space-y-3">
             <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" autoComplete="email" placeholder="Email address" className={INPUT} />
             <PasswordInput required value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" autoComplete="current-password" placeholder="Password" className={INPUT} />
             <button disabled={busy} className={PRIMARY}>
-              Log in
+              {busy ? 'Logging in…' : 'Log in'}
             </button>
             <button type="button" onClick={() => goTo('forgot-password')} className="w-full text-center text-sm font-semibold text-brand-navy hover:underline">
               Forgot password?
@@ -161,7 +165,7 @@ export function Login() {
               className={INPUT}
             />
             <button disabled={busy} className={PRIMARY}>
-              Create account
+              {busy ? 'Creating account…' : 'Create account'}
             </button>
           </form>
         )}
@@ -174,7 +178,7 @@ export function Login() {
             <p className="text-sm text-brand-charcoal-soft">We'll email you a link to reset your password.</p>
             <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" autoComplete="email" placeholder="Email address" className={INPUT} />
             <button disabled={busy} className={PRIMARY}>
-              Send reset link
+              {busy ? 'Sending…' : 'Send reset link'}
             </button>
           </form>
         )}

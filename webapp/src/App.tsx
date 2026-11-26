@@ -4,7 +4,7 @@ import { RequireAuth, RequirePermission, RequireRole } from '@/routes/RequireAut
 import { RequireTechAuth } from '@/routes/RequireTechAuth';
 import { ROLES } from '@/types/models';
 import { Home } from '@/pages/public/Home';
-import { Browse } from '@/pages/public/Browse';
+import { PropertyResults } from '@/pages/public/PropertyResults';
 import { ListingDetail } from '@/pages/public/ListingDetail';
 import { Login } from '@/pages/public/Login';
 import { AdminLogin } from '@/pages/admin/AdminLogin';
@@ -39,12 +39,18 @@ import { TechJobDetail } from '@/pages/technician/TechJobDetail';
 import { AdminIndex, AdminLayout } from '@/pages/admin/AdminLayout';
 import { AdminMarketplaceVendors } from '@/pages/admin/AdminMarketplaceVendors';
 import { AdminListingReview } from '@/pages/admin/AdminListingReview';
+import { AdminListingReports } from '@/pages/admin/AdminListingReports';
 import { AdminMarketplaceReports } from '@/pages/admin/AdminMarketplaceReports';
 import { AdminBannerReview } from '@/pages/admin/AdminBannerReview';
+import { AdminMarketplaceServices } from '@/pages/admin/AdminMarketplaceServices';
+import { AdminMarketplacePlans } from '@/pages/admin/AdminMarketplacePlans';
+import { AdminMarketplaceOrders } from '@/pages/admin/AdminMarketplaceOrders';
 import { VendorShell } from '@/pages/vendor/VendorShell';
 import { VendorOnboard } from '@/pages/vendor/VendorOnboard';
 import { VendorOverview } from '@/pages/vendor/VendorOverview';
 import { VendorProfile } from '@/pages/vendor/VendorProfile';
+import { PostAd } from '@/pages/post/PostAd';
+import { VendorEnquiries } from '@/pages/vendor/VendorEnquiries';
 import { VendorServices } from '@/pages/vendor/VendorServices';
 import { VendorBanners } from '@/pages/vendor/VendorBanners';
 import { VendorBilling } from '@/pages/vendor/VendorBilling';
@@ -82,8 +88,8 @@ function App() {
 
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="browse" element={<Browse />} />
-        <Route path="listings" element={<Browse />} />
+        <Route path="browse" element={<PropertyResults />} />
+        <Route path="listings" element={<PropertyResults />} />
         <Route path="listings/:id" element={<ListingDetail />} />
         <Route path="login" element={<Login />} />
         <Route path="reset-password" element={<ResetPassword />} />
@@ -96,8 +102,10 @@ function App() {
           </>
         )}
 
+        {/* Public: directory hearts are kept on the device, so a signed-out visitor has a saved list too. */}
+        <Route path="saved" element={<Saved />} />
+
         <Route element={<RequireAuth />}>
-          <Route path="saved" element={<Saved />} />
           <Route path="interested" element={<Interested />} />
           <Route path="applications" element={<Applications />} />
           <Route path="visits" element={<Visits />} />
@@ -109,11 +117,13 @@ function App() {
           {MARKETPLACE_ENABLED && (
             <>
               <Route path="pass" element={<ContactPass />} />
+              <Route path="post" element={<PostAd />} />
               <Route path="vendor/onboard" element={<VendorOnboard />} />
               <Route path="vendor" element={<VendorShell />}>
                 <Route index element={<VendorOverview />} />
                 <Route path="profile" element={<VendorProfile />} />
                 <Route path="services" element={<VendorServices />} />
+                <Route path="enquiries" element={<VendorEnquiries />} />
                 <Route path="performance" element={<VendorPerformance />} />
                 <Route path="banners" element={<VendorBanners />} />
                 <Route path="billing" element={<VendorBilling />} />
@@ -157,6 +167,7 @@ function App() {
                 <Route path="listings" element={<AdminListings />} />
                 <Route path="users" element={<AdminUsers />} />
                 <Route path="reviews" element={<AdminReviews />} />
+                <Route path="listing-reports" element={<AdminListingReports />} />
                 <Route path="coupons" element={<AdminCoupons />} />
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="reports" element={<AdminReports />} />
@@ -171,6 +182,13 @@ function App() {
                   <Route element={<RequirePermission permissions={['marketplace.content.review']} />}>
                     <Route path="listing-review" element={<AdminListingReview />} />
                     <Route path="banner-review" element={<AdminBannerReview />} />
+                    <Route path="services" element={<AdminMarketplaceServices />} />
+                  </Route>
+                  <Route element={<RequirePermission permissions={['marketplace.billing.view']} />}>
+                    <Route path="marketplace-orders" element={<AdminMarketplaceOrders />} />
+                  </Route>
+                  <Route element={<RequirePermission permissions={['marketplace.plans.manage']} />}>
+                    <Route path="marketplace-plans" element={<AdminMarketplacePlans />} />
                   </Route>
                   <Route element={<RequirePermission permissions={['marketplace.reports.handle']} />}>
                     <Route path="marketplace-reports" element={<AdminMarketplaceReports />} />

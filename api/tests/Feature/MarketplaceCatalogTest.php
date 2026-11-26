@@ -3,10 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\CatalogCategory;
+use App\Models\CatalogFieldDefinition;
 use App\Models\CatalogListing;
 use App\Models\City;
 use App\Models\Locality;
+use App\Support\Catalog\AttributeValidator;
 use Database\Seeders\MarketplaceCategorySeeder;
+use Illuminate\Validation\ValidationException;
 
 /** Slice 1 — catalog: seeding, eligibility, counts, filters, allowlist, flag and runtime category management. */
 class MarketplaceCatalogTest extends ApiTestCase
@@ -67,17 +70,18 @@ class MarketplaceCatalogTest extends ApiTestCase
 
     // ---- seeding -----------------------------------------------------------
 
-    public function test_seeder_creates_the_eight_categories_and_is_idempotent(): void
+    public function test_seeder_creates_the_launch_categories_and_is_idempotent(): void
     {
-        $expected = ['restaurants', 'pg-rentals', 'real-estate', 'clinics-hospitals', 'gyms-fitness', 'grocery-stores', 'salons-spas', 'home-services'];
-        $fieldCount = \App\Models\CatalogFieldDefinition::count();
+        $expected = ['restaurants', 'pg-rentals', 'real-estate', 'clinics-hospitals', 'gyms-fitness', 'grocery-stores', 'salons-spas', 'home-services',
+            'mobiles-electronics', 'vehicles', 'home-furniture', 'jobs', 'fashion-beauty', 'pets', 'agriculture-farming', 'education-tutoring'];
+        $fieldCount = CatalogFieldDefinition::count();
 
         $this->seed(MarketplaceCategorySeeder::class);
         $this->seed(MarketplaceCategorySeeder::class);
 
-        $this->assertSame(8, CatalogCategory::count());
+        $this->assertSame(count(MarketplaceCategorySeeder::CATEGORIES), CatalogCategory::count());
         $this->assertEqualsCanonicalizing($expected, CatalogCategory::pluck('slug')->all());
-        $this->assertSame($fieldCount, \App\Models\CatalogFieldDefinition::count());
+        $this->assertSame($fieldCount, CatalogFieldDefinition::count());
     }
 
     public function test_seeder_does_not_overwrite_staff_edits(): void
@@ -92,6 +96,17 @@ class MarketplaceCatalogTest extends ApiTestCase
     }
 
     // ---- eligibility + real counts ----------------------------------------
+
+    public function test_category_list_carries_the_type_choices_and_drops_archived_ones(): void
+    {
+        $find = fn (string $slug) => collect($this->getJson('/api/v1/marketplace/categories')->assertOk()->json('data'))->firstWhere('slug', $slug);
+
+        $this->assertSame(['key' => 'gender', 'options' => ['Men', 'Women', 'Any']], $find('pg-rentals')['type_filter']);
+        $this->assertNull($find('restaurants')['type_filter']);
+
+        CatalogCategory::where('slug', 'pg-rentals')->firstOrFail()->fields()->where('key', 'gender')->update(['archived_at' => now()]);
+        $this->assertNull($find('pg-rentals')['type_filter']);
+    }
 
     public function test_counts_are_real_and_only_count_eligible_listings(): void
     {
@@ -133,6 +148,20 @@ class MarketplaceCatalogTest extends ApiTestCase
     }
 
     // ---- filters / pagination ---------------------------------------------
+
+    public function test_slugs_filter_returns_only_the_eligible_ones_asked_for_without_counting_views(): void
+    {
+        $a = $this->listing('pg-rentals');
+        $b = $this->listing('restaurants');
+        $this->listing('pg-rentals'); // not asked for
+        $hidden = $this->listing('pg-rentals', ['status' => 'draft']);
+
+        $rows = $this->getJson("/api/v1/marketplace/listings?slugs={$a->slug},{$b->slug},{$hidden->slug},no-such-listing")
+            ->assertOk()->assertJsonPath('meta.total', 2)->json('data');
+
+        $this->assertEqualsCanonicalizing([$a->slug, $b->slug], array_column($rows, 'slug'));
+        $this->assertDatabaseCount('catalog_listing_daily_views', 0);
+    }
 
     public function test_category_and_locality_filters(): void
     {
@@ -206,6 +235,30 @@ class MarketplaceCatalogTest extends ApiTestCase
         $this->assertSame(config('marketplace.pagination.max_per_page'), $this->getJson('/api/v1/marketplace/listings?per_page=9999')->json('meta.per_page'));
     }
 
+    public function test_sort_by_title_and_recent_are_applied_and_pending_listings_never_leak(): void
+    {
+        $this->listing('home-services', ['title' => 'Zeta Movers', 'published_at' => now()->subDays(3)]);
+        $this->listing('home-services', ['title' => 'Alpha Cleaners', 'published_at' => now()->subDays(1)]);
+        $this->listing('home-services', ['title' => 'Mid Plumbers', 'published_at' => now()->subDays(2)]);
+        $this->listing('home-services', ['title' => 'Aaa Hidden', 'status' => 'pending']);
+
+        $titles = fn (string $sort) => collect($this->getJson("/api/v1/marketplace/listings?sort=$sort")->assertOk()->json('data'))->pluck('title')->all();
+
+        $this->assertSame(['Alpha Cleaners', 'Mid Plumbers', 'Zeta Movers'], $titles('title'));
+        $this->assertSame(['Alpha Cleaners', 'Mid Plumbers', 'Zeta Movers'], $titles('recent'));
+        $this->getJson('/api/v1/marketplace/listings?sort=bogus')->assertStatus(422);
+    }
+
+    public function test_search_combined_with_locality_and_empty_result_is_an_empty_list(): void
+    {
+        $this->listing('home-services', ['title' => 'Quick Plumbers']);
+        $this->listing('home-services', ['title' => 'Quick Painters', 'locality_id' => $this->indira->id]);
+
+        $this->getJson('/api/v1/marketplace/listings?q=quick&locality=indiranagar')->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.title', 'Quick Painters');
+        $this->getJson('/api/v1/marketplace/listings?q=nothing-matches')->assertOk()->assertJsonPath('meta.total', 0)->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/marketplace/listings?page=99')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     // ---- allowlist / privacy ----------------------------------------------
 
     public function test_public_listing_payload_is_an_exact_allowlist_with_no_contact_data(): void
@@ -217,7 +270,7 @@ class MarketplaceCatalogTest extends ApiTestCase
 
         $cardKeys = ['id', 'slug', 'title', 'summary', 'category', 'city', 'locality', 'attributes', 'published_at', 'refreshed_at'];
         $this->assertEqualsCanonicalizing($cardKeys, array_keys($card));
-        $this->assertEqualsCanonicalizing(array_merge($cardKeys, ['description']), array_keys($detail));
+        $this->assertEqualsCanonicalizing(array_merge($cardKeys, ['description', 'location']), array_keys($detail));
 
         $json = json_encode([$card, $detail]);
         foreach (['phone', 'email', 'whatsapp', 'contact', 'owner', 'vendor', 'status', 'expires_at'] as $forbidden) {
@@ -250,25 +303,97 @@ class MarketplaceCatalogTest extends ApiTestCase
     {
         $cat = CatalogCategory::where('slug', 'pg-rentals')->first();
 
-        $ok = \App\Support\Catalog\AttributeValidator::clean($cat, ['sharing' => 'Single', 'monthly_rent' => '9000', 'meals_included' => true]);
-        $this->assertSame(['sharing' => 'Single', 'monthly_rent' => 9000, 'meals_included' => true], $ok);
+        $ok = AttributeValidator::clean($cat, ['sharing' => 'Single', 'monthly_rent' => '9000', 'meals_included' => true]);
+        $this->assertSame(['sharing' => 'Single', 'meals_included' => true, 'monthly_rent' => 9000], $ok);
 
         foreach ([['nope' => 1], ['sharing' => 'Nope'], ['monthly_rent' => 'abc'], ['meals_included' => 'yes']] as $bad) {
             try {
-                \App\Support\Catalog\AttributeValidator::clean($cat, $bad);
+                AttributeValidator::clean($cat, $bad);
                 $this->fail('expected a validation error for '.json_encode($bad));
-            } catch (\Illuminate\Validation\ValidationException $e) {
+            } catch (ValidationException $e) {
                 $this->assertNotEmpty($e->errors());
             }
         }
     }
 
+    // ---- "Post your ad" steps: fields that depend on the chosen type ------------
+
+    public function test_fields_that_do_not_apply_to_the_chosen_type_are_ignored(): void
+    {
+        $cat = CatalogCategory::where('slug', 'real-estate')->first();
+
+        $flat = AttributeValidator::clean($cat, ['property_type' => 'Flat', 'listing_for' => 'Rent', 'bhk' => '2', 'super_area' => '1150', 'plot_area' => '2400', 'price' => 32000, 'security_deposit' => 100000]);
+        $this->assertSame('2', $flat['bhk']);
+        $this->assertSame(1150, $flat['super_area']);
+        $this->assertArrayNotHasKey('plot_area', $flat);
+        $this->assertSame(100000, $flat['security_deposit']);
+
+        // For a plot for sale, BHK, built-up area and the rental-only deposit are dropped; plot area is kept.
+        $plot = AttributeValidator::clean($cat, ['property_type' => 'Plot', 'listing_for' => 'Sale', 'bhk' => '2', 'super_area' => '1150', 'plot_area' => '2400', 'price' => 4500000, 'security_deposit' => 5]);
+        $this->assertSame(['property_type' => 'Plot', 'listing_for' => 'Sale', 'plot_area' => 2400, 'price' => 4500000], array_intersect_key($plot, array_flip(['property_type', 'listing_for', 'plot_area', 'price', 'bhk', 'super_area', 'security_deposit'])));
+
+        // A hidden field is skipped even when its value is invalid; a shown one is still checked.
+        AttributeValidator::clean($cat, ['property_type' => 'Plot', 'bhk' => 'not-an-option']);
+        $this->expectException(ValidationException::class);
+        AttributeValidator::clean($cat, ['property_type' => 'Flat', 'bhk' => 'not-an-option']);
+    }
+
+    public function test_date_fields_accept_only_real_calendar_dates(): void
+    {
+        $cat = CatalogCategory::where('slug', 'pg-rentals')->first();
+        $this->assertSame('2026-12-15', AttributeValidator::clean($cat, ['available_from' => '2026-12-15'])['available_from']);
+        foreach (['2026-02-30', '15-12-2026', 'soon', 20261215] as $bad) {
+            try {
+                AttributeValidator::clean($cat, ['available_from' => $bad]);
+                $this->fail('expected a validation error for '.json_encode($bad));
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('attributes.available_from', $e->errors());
+            }
+        }
+    }
+
+    public function test_the_fields_endpoint_tells_the_posting_page_where_and_when_to_ask_each_field(): void
+    {
+        $owner = $this->makeUser(['user']);
+        $fields = collect($this->actingAs($owner)->getJson('/api/v1/vendor/categories/real-estate/fields')->assertOk()->json('data.fields'))->keyBy('key');
+
+        $this->assertSame('type', $fields['property_type']['step']);
+        $this->assertSame('intent', $fields['listing_for']['step']);
+        $this->assertSame('price', $fields['price']['step']);
+        $this->assertSame('details', $fields['facing']['step']);
+        $this->assertSame(['key' => 'property_type', 'in' => ['Plot']], $fields['plot_area']['show_when']);
+        $this->assertSame('sq ft', $fields['super_area']['unit']);
+        $this->assertNull($fields['facing']['show_when']);
+    }
+
+    public function test_upgrading_existing_categories_adds_fields_and_options_without_undoing_staff_edits(): void
+    {
+        $cat = CatalogCategory::where('slug', 'real-estate')->first();
+        // Simulate a database from before this change: older options, no layout, a missing field, and a staff edit.
+        $type = CatalogFieldDefinition::where('category_id', $cat->id)->where('key', 'property_type')->first();
+        $type->update(['options' => ['Flat', 'Villa', 'Plot', 'Commercial', 'Penthouse'], 'step' => null, 'label' => 'Kind of property']);
+        CatalogFieldDefinition::where('category_id', $cat->id)->where('key', 'plot_area')->delete();
+
+        (new MarketplaceCategorySeeder)->syncFields(appendOptions: true);
+
+        $type->refresh();
+        $this->assertSame(['Flat', 'Villa', 'Plot', 'Commercial', 'Penthouse', 'Office', 'Shop'], $type->options);
+        $this->assertSame('type', $type->step);
+        $this->assertSame('Kind of property', $type->label);
+        $this->assertTrue(CatalogFieldDefinition::where('category_id', $cat->id)->where('key', 'plot_area')->exists());
+
+        // A normal seeder run never touches options again.
+        $type->update(['options' => ['Flat', 'Villa']]);
+        (new MarketplaceCategorySeeder)->run();
+        $this->assertSame(['Flat', 'Villa'], $type->fresh()->options);
+    }
+
     // ---- runtime category management (no deploy) --------------------------
 
-    public function test_super_admin_adds_a_ninth_category_without_any_code_change(): void
+    public function test_super_admin_adds_a_category_without_any_code_change(): void
     {
         $admin = $this->makeUser(['super_admin']);
-        $this->assertSame(8, CatalogCategory::count());
+        $this->assertSame(count(MarketplaceCategorySeeder::CATEGORIES), CatalogCategory::count());
 
         // 1. Add the category + a typed attribute at runtime.
         $this->actingAs($admin)->postJson('/api/v1/admin/marketplace/categories', [
@@ -279,17 +404,17 @@ class MarketplaceCatalogTest extends ApiTestCase
             'key' => 'pet_type', 'label' => 'Pets served', 'type' => 'multiselect', 'options' => ['Dogs', 'Cats', 'Birds'], 'is_filterable' => true,
         ])->assertCreated();
 
-        $this->assertSame(9, CatalogCategory::count());
+        $this->assertSame(count(MarketplaceCategorySeeder::CATEGORIES) + 1, CatalogCategory::count());
 
         // 2. It is live in the PUBLIC catalog immediately, with a real zero count.
         $public = collect($this->getJson('/api/v1/marketplace/categories')->json('data'));
-        $this->assertCount(9, $public);
+        $this->assertCount(count(MarketplaceCategorySeeder::CATEGORIES) + 1, $public);
         $this->assertSame(0, $public->firstWhere('slug', 'pet-care')['listing_count']);
         $this->assertContains('pet_type', collect($this->getJson('/api/v1/marketplace/categories/pet-care')->json('data.filters'))->pluck('key')->all());
 
         // 3. A listing in it validates against the new attribute, shows up, and is filterable.
         $cat = CatalogCategory::where('slug', 'pet-care')->first();
-        $this->listing('pet-care', ['attributes' => \App\Support\Catalog\AttributeValidator::clean($cat, ['pet_type' => ['Dogs']])]);
+        $this->listing('pet-care', ['attributes' => AttributeValidator::clean($cat, ['pet_type' => ['Dogs']])]);
         $this->assertSame(1, $this->liveCount('pet-care'));
         $this->getJson('/api/v1/marketplace/listings?category=pet-care&attr[pet_type]=Dogs')->assertJsonPath('meta.total', 1);
 
@@ -333,13 +458,13 @@ class MarketplaceCatalogTest extends ApiTestCase
         $this->actingAs($this->makeUser(['moderator']))->postJson('/api/v1/admin/marketplace/categories', ['name' => 'X'])->assertForbidden();
         $this->actingAs($this->makeUser(['property_manager']))->postJson('/api/v1/admin/marketplace/categories', ['name' => 'X'])->assertForbidden();
         $this->actingAs($this->makeUser(['tenant']))->getJson('/api/v1/admin/marketplace/categories')->assertForbidden();
-        $this->assertSame(8, CatalogCategory::count());
+        $this->assertSame(count(MarketplaceCategorySeeder::CATEGORIES), CatalogCategory::count());
     }
 
     public function test_guest_cannot_reach_admin_category_management(): void
     {
         $this->postJson('/api/v1/admin/marketplace/categories', ['name' => 'X'])->assertUnauthorized();
         $this->getJson('/api/v1/admin/marketplace/categories')->assertUnauthorized();
-        $this->assertSame(8, CatalogCategory::count());
+        $this->assertSame(count(MarketplaceCategorySeeder::CATEGORIES), CatalogCategory::count());
     }
 }

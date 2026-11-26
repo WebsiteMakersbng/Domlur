@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { vendorApi } from '@/api/vendor';
+import { marketplaceApi } from '@/api/marketplace';
 import { useVendor } from './vendorContext';
 import { AuthedImage } from '@/components/AuthedImage';
 import { BTN_DANGER, BTN_GHOST, BTN_ORANGE, BTN_PRIMARY, Card, Field, FlagList, INPUT, Notice, StatusBadge } from '@/components/marketplace/ui';
@@ -20,17 +21,26 @@ function BannerForm({ vendorId, banner, onDone, onCancel }: { vendorId: number; 
   const live = banner?.status === 'approved';
   const src = banner ? (banner.revision ?? banner) : null;
   const [f, setF] = useState(() => {
-    if (src) return { title: src.title, alt_text: src.alt_text, target_url: src.target_url, starts_at: toLocalInput(new Date(src.starts_at)), ends_at: toLocalInput(new Date(src.ends_at)) };
+    if (src) return { placement: banner?.placement ?? 'home_top', title: src.title, alt_text: src.alt_text, target_url: src.target_url, starts_at: toLocalInput(new Date(src.starts_at)), ends_at: toLocalInput(new Date(src.ends_at)) };
     const start = new Date(Date.now() + 86_400_000);
-    return { title: '', alt_text: '', target_url: 'https://', starts_at: toLocalInput(start), ends_at: toLocalInput(new Date(start.getTime() + 14 * 86_400_000)) };
+    return { placement: 'home_top', title: '', alt_text: '', target_url: 'https://', starts_at: toLocalInput(start), ends_at: toLocalInput(new Date(start.getTime() + 14 * 86_400_000)) };
   });
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const categories = useQuery({ queryKey: ['marketplace', 'categories'], queryFn: marketplaceApi.categories, staleTime: 300_000 });
+  const placements = [
+    { value: 'home_hero', label: 'Home page carousel (rotates up to 3)' },
+    { value: 'home_top', label: 'Home page strip (single sponsor)' },
+    { value: 'browse_top', label: 'Property results (flats, rooms)' },
+    ...(categories.data ?? []).map((c) => ({ value: `cat:${c.slug}`, label: `${c.name} listings` })),
+  ];
+
   const save = useMutation({
     mutationFn: () => {
       const form = new FormData();
+      if (!live) form.append('placement', f.placement);
       form.append('title', f.title.trim());
       form.append('alt_text', f.alt_text.trim());
       form.append('target_url', f.target_url.trim());
@@ -49,6 +59,12 @@ function BannerForm({ vendorId, banner, onDone, onCancel }: { vendorId: number; 
         {live && <Notice tone="navy" title="Your live banner keeps running">Changes are reviewed first. Visitors keep seeing the approved version until the new one is approved.</Notice>}
         {banner?.revision?.status === 'rejected' && <Notice tone="red" title="Your last change was not approved">{banner.revision.review_reason} Fix it below and send it again.</Notice>}
         {error && <Notice tone="red">{error}</Notice>}
+        <Field label="Show on" htmlFor="nb-placement" hint={live ? 'A live banner stays where it is. To move it, withdraw it and create a new one.' : 'Where visitors will see this banner. The home carousel and category pages rotate up to 3 sponsors; the home strip shows 1.'}>
+          <select id="nb-placement" value={f.placement} disabled={live} onChange={(e) => setF({ ...f, placement: e.target.value })} className={INPUT}>
+            {placements.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            {!placements.some((p) => p.value === f.placement) && <option value={f.placement}>{f.placement}</option>}
+          </select>
+        </Field>
         <Field label="Title" htmlFor="nb-title"><input id="nb-title" required minLength={3} maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} className={INPUT} /></Field>
         <Field label="Image description (alt text)" htmlFor="nb-alt" hint="Describe the banner for people who cannot see it. At least 5 characters."><input id="nb-alt" required minLength={5} maxLength={200} value={f.alt_text} onChange={(e) => setF({ ...f, alt_text: e.target.value })} className={INPUT} /></Field>
         <Field label="Link (where the banner goes)" htmlFor="nb-url" hint="A public https:// website. Chat and messaging links are not allowed."><input id="nb-url" type="url" required value={f.target_url} onChange={(e) => setF({ ...f, target_url: e.target.value })} className={INPUT} /></Field>
@@ -56,7 +72,7 @@ function BannerForm({ vendorId, banner, onDone, onCancel }: { vendorId: number; 
           <Field label="Starts" htmlFor="nb-start"><input id="nb-start" type="datetime-local" required value={f.starts_at} onChange={(e) => setF({ ...f, starts_at: e.target.value })} className={INPUT} /></Field>
           <Field label="Ends" htmlFor="nb-end" hint="At most 90 days."><input id="nb-end" type="datetime-local" required value={f.ends_at} onChange={(e) => setF({ ...f, ends_at: e.target.value })} className={INPUT} /></Field>
         </div>
-        <Field label={banner ? 'Replace the image (optional)' : 'Image'} htmlFor="nb-img" hint={`JPG, PNG or WebP, up to 1 MB. A wide strip about 970×90 (width 5–12× the height).${banner ? ' Leave empty to keep the current image.' : ''}`}>
+        <Field label={banner ? 'Replace the image (optional)' : 'Image'} htmlFor="nb-img" hint={`JPG, PNG or WebP, up to 1 MB. Best at 1900×380 (5:1), the same shape as the home page banner. Width 5–12× the height.${banner ? ' Leave empty to keep the current image.' : ''}`}>
           <input id="nb-img" type="file" required={!banner} accept="image/jpeg,image/png,image/webp" className="block w-full text-sm"
             onChange={(e) => { const x = e.target.files?.[0] ?? null; setFile(x); setPreview(x ? URL.createObjectURL(x) : null); }} />
         </Field>

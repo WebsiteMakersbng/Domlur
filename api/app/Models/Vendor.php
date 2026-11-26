@@ -70,6 +70,12 @@ class Vendor extends Model
         return $this->hasMany(CatalogBanner::class);
     }
 
+    /** Site visit requests and offers customers sent to this business. */
+    public function enquiries()
+    {
+        return $this->hasMany(MarketplaceEnquiry::class);
+    }
+
     /** True when $user is a member of this business (any role). */
     public function hasMember(\App\Models\User $user): bool
     {

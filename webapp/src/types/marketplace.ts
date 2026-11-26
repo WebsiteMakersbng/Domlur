@@ -1,4 +1,4 @@
-export type FieldType = 'text' | 'number' | 'select' | 'multiselect' | 'boolean';
+export type FieldType = 'text' | 'number' | 'select' | 'multiselect' | 'boolean' | 'date';
 
 export interface CatalogCategory {
   slug: string;
@@ -6,6 +6,8 @@ export interface CatalogCategory {
   description: string | null;
   icon: string | null;
   listing_count: number;
+  /** The "type" choices (only on the category list). */
+  type_filter?: { key: string; options: string[] | null } | null;
 }
 
 export interface CatalogFilter {
@@ -13,6 +15,8 @@ export interface CatalogFilter {
   label: string;
   type: FieldType;
   options: string[] | null;
+  /** Where the "Post your ad" page asks for it (type, intent, details, price). */
+  step?: 'type' | 'intent' | 'details' | 'price';
 }
 
 export interface CatalogLocality {
@@ -42,12 +46,26 @@ export interface CatalogListing {
   title: string;
   summary: string | null;
   description?: string | null;
+  photo_url?: string | null;
+  /** Every photo in display order, cover first. */
+  photo_urls?: string[];
+  /** The optional video. */
+  video_url?: string | null;
   category: { slug: string; name: string };
   city: { slug: string; name: string } | null;
   locality: { id: number; slug: string; name: string } | null;
   attributes: CatalogAttribute[];
   published_at: string | null;
   refreshed_at: string | null;
+  /** Detail only. The approximate area for everyone; `exact` only for a viewer with an active contact pass. */
+  location?: ListingLocation | null;
+}
+
+/** Where a service is. `locked` = it has an exact pin this viewer cannot see (no active pass). */
+export interface ListingLocation {
+  approx: { lat: number; lng: number; radius_m: number };
+  exact: { lat: number; lng: number } | null;
+  locked: boolean;
 }
 
 export interface CatalogPage {
@@ -111,14 +129,24 @@ export interface VendorListing {
   title: string;
   summary: string | null;
   description: string | null;
+  photo_url?: string | null;
+  /** Every photo in display order, cover first. */
+  photo_urls?: string[];
+  /** The optional video. */
+  video_url?: string | null;
   category: { slug: string; name: string } | null;
   locality_id: number | null;
+  /** The exact pin (owner and staff only). */
+  lat?: number | null;
+  lng?: number | null;
   attributes: Record<string, string | number | boolean | string[]>;
   status: ListingStatus;
   review_reason: string | null;
   submitted_at: string | null;
   published_at: string | null;
   has_pending_revision: boolean | null;
+  /** Why staff turned down the latest change to this live listing (the live version is unchanged). */
+  revision_review_reason?: string | null;
   /** Set while a plan change has paused it. edited = changed while paused, so resuming sends it back for review. */
   paused?: PausedInfo | null;
   flags?: string[];
@@ -164,6 +192,12 @@ export interface BannerRevision {
 
 export interface CategoryField extends CatalogFilter {
   is_required: boolean;
+  /** Where the "Post your ad" page asks for it. */
+  step?: 'type' | 'intent' | 'details' | 'price';
+  /** Only applies (and is only stored) when another field has one of these values. */
+  show_when?: { key: string; in: string[] } | null;
+  /** Short unit shown beside the input, e.g. "sq ft". */
+  unit?: string | null;
 }
 
 export interface PublicBanner {
@@ -199,6 +233,13 @@ export interface QueueItem {
   title: string;
   summary: string | null;
   category: string | null;
+  photo_url?: string | null;
+  /** Every photo in display order, cover first. */
+  photo_urls?: string[];
+  /** The optional video. */
+  video_url?: string | null;
+  locality?: string | null;
+  attributes?: CatalogAttribute[];
   submitted_at: string | null;
   age_hours: number | null;
   flags: string[];
@@ -268,7 +309,8 @@ export interface RenewalPreview {
 }
 
 export interface CustomerBilling {
-  plan: BillingPlan;
+  /** Null while staff have switched the customer plan off (no new passes can be bought). */
+  plan: BillingPlan | null;
   access: {
     state: PlanState;
     starts_at: string | null;
@@ -276,16 +318,17 @@ export interface CustomerBilling {
     days_left: number | null;
     reveals: { limit: number; used: number; remaining: number };
   };
-  renewal: RenewalPreview;
+  renewal: RenewalPreview | null;
   orders: BillingOrder[];
 }
 
 export interface VendorBillingSummary {
-  plan: BillingPlan;
+  /** Null while staff have switched every vendor plan off (nothing can be bought). */
+  plan: BillingPlan | null;
   /** Every active vendor plan, so a smaller one can be chosen (a downgrade starts when the current plan ends). */
   plans: BillingPlan[];
   access: Plan;
-  renewal: RenewalPreview;
+  renewal: RenewalPreview | null;
   orders: BillingOrder[];
 }
 
@@ -339,4 +382,39 @@ export interface PlanTransition {
   listings: TransitionKind;
   banners: TransitionKind;
   fallback: string;
+}
+
+// ---- Site visits and offers (Enquiries inbox) --------------------------------
+
+export type EnquiryKind = 'visit' | 'offer';
+export type EnquiryStatus = 'new' | 'accepted' | 'declined' | 'closed';
+export type TimeSlot = 'morning' | 'afternoon' | 'evening';
+
+/** A customer's visit request or offer. Never carries the business's name or contact, nor the customer's. */
+export interface Enquiry {
+  id: number;
+  kind: EnquiryKind;
+  status: EnquiryStatus;
+  preferred_date: string | null;
+  time_slot: TimeSlot | null;
+  /** Whole rupees. */
+  offer_amount: number | null;
+  note: string | null;
+  vendor_reply: string | null;
+  responded_at: string | null;
+  created_at: string;
+  listing: { id: number; title: string; slug: string; category_slug: string | null } | null;
+}
+
+/** The business's inbox row: the customer by first name only. */
+export interface VendorEnquiry extends Enquiry {
+  customer: { first_name: string };
+}
+
+export interface EnquiryInput {
+  kind: EnquiryKind;
+  preferred_date?: string;
+  time_slot?: TimeSlot;
+  offer_amount?: number;
+  note?: string;
 }

@@ -1,24 +1,28 @@
 import { Link } from 'react-router-dom';
-import { Facebook, Instagram, Mail, MapPin, MessageCircle, Phone, Youtube } from 'lucide-react';
+import { Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone, Youtube } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 
+import { MARKETPLACE_ENABLED as MARKETPLACE } from '@/lib/flags';
+
+// Only links that lead somewhere real. About, Privacy and Terms pages do not exist yet, so they are not listed.
 const COLUMNS: { title: string; links: { label: string; to: string }[] }[] = [
   {
     title: 'Explore',
     links: [
       { label: 'Listings', to: '/browse' },
-      { label: 'Real Estate', to: '/browse' },
+      { label: 'Real Estate', to: MARKETPLACE ? '/directory/real-estate' : '/browse' },
+      { label: 'Local Updates', to: '/#local-updates' },
+      { label: 'Community', to: '/#community' },
       { label: 'Saved', to: '/saved' },
-      { label: 'Messages', to: '/messages' },
     ],
   },
   {
-    title: 'For Owners',
+    title: 'For Businesses',
     links: [
+      { label: 'List Your Business', to: MARKETPLACE ? '/vendor' : '/become-pm' },
       { label: 'List Your Property', to: '/become-pm' },
       { label: 'Property Manager', to: '/pm' },
-      { label: 'Tenant Portal', to: '/tenant' },
-      { label: 'Admin Panel', to: '/admin/pm-applications' },
+      { label: 'Business Login', to: '/login' },
     ],
   },
   {
@@ -26,6 +30,7 @@ const COLUMNS: { title: string; links: { label: string; to: string }[] }[] = [
     links: [
       { label: 'Log in', to: '/login' },
       { label: 'My Profile', to: '/profile' },
+      { label: 'Messages', to: '/messages' },
       { label: 'Applications', to: '/applications' },
     ],
   },
@@ -35,16 +40,17 @@ export function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="mt-16 bg-brand-navy-dark text-white/80">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-12 md:grid-cols-5">
+    // Not shown on phones (below 768 px): the bottom tab bar is the navigation there.
+    <footer className="mt-16 hidden bg-brand-navy-dark text-white/80 md:block">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-12 md:grid-cols-3 lg:grid-cols-5">
         <div className="col-span-2 md:col-span-1">
           <BrandLogo inverted compact />
           <p className="mt-4 text-sm leading-relaxed text-white/70">
             Your one-stop guide for everything in Domlur. Discover, connect and stay updated.
           </p>
           <div className="mt-4 flex gap-3">
-            {[Facebook, Instagram, MessageCircle, Youtube].map((Icon, i) => (
-              <span key={i} className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white">
+            {[Facebook, Instagram, Youtube, MessageCircle, Linkedin].map((Icon, i) => (
+              <span key={i} aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full border border-white/40 text-white">
                 <Icon className="h-4 w-4" />
               </span>
             ))}

@@ -501,7 +501,7 @@ class MarketplacePlanDowngradeTest extends ApiTestCase
 
         $this->assertSame('vendor_30d', $this->api($o, 'POST', "/{$v->id}/billing/orders")->assertCreated()->json('data.plan'));
         MarketplaceOrder::query()->update(['status' => 'failed']); // let a second order be created
-        $this->api($o, 'POST', "/{$v->id}/billing/orders", ['plan' => 'nope'])->assertStatus(503);
+        $this->api($o, 'POST', "/{$v->id}/billing/orders", ['plan' => 'nope'])->assertStatus(422)->assertJsonPath('error.code', 'invalid_plan'); // a client error, not an outage
         $lite = $this->api($o, 'POST', "/{$v->id}/billing/orders", ['plan' => 'vendor_lite_30d'])->assertCreated();
         $this->assertSame('vendor_lite_30d', $lite->json('data.plan'));
         $plans = collect($this->api($o, 'GET', "/{$v->id}/billing")->json('data.plans'))->pluck('code')->all();

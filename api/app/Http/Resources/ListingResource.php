@@ -72,7 +72,7 @@ class ListingResource extends JsonResource
             'spots' => $l->spots,
             'available_from' => $l->available_from?->toDateString(),
 
-            'photos' => $l->photos->map(fn ($p) => $this->photoUrl($p->path))->values(),
+            'photos' => $l->photos->map(fn ($p) => $p->url())->values(),
             'photo_count' => $l->photos->count(),
             'amenities' => $l->amenities->map(fn ($a) => ['name' => $a->name, 'slug' => $a->slug, 'icon' => $a->icon])->values(),
             'tags' => $this->tags($l),
@@ -114,12 +114,6 @@ class ListingResource extends JsonResource
         }
 
         return $out;
-    }
-
-    /** Seed photos are external CDN URLs; uploaded photos are relative local paths. */
-    private function photoUrl(string $path): string
-    {
-        return str_starts_with($path, 'http') ? $path : \Storage::url($path);
     }
 
     private function tags($l): array

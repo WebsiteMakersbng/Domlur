@@ -7,8 +7,11 @@ use App\Http\Resources\CatalogPresenter;
 use App\Models\CatalogCategory;
 use App\Models\CatalogListing;
 use App\Models\Locality;
+use App\Services\Marketplace\Billing\CustomerEntitlementService;
 use App\Services\Marketplace\ListingViewTracker;
 use App\Support\ApiResponse;
+use App\Support\Catalog\ListingPhoto;
+use App\Support\Catalog\ListingVideo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -24,6 +27,8 @@ class ListingController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1'],
             'attr' => ['nullable', 'array'],
+            // Comma-separated, for a visitor's saved list. Visibility rules still apply, and no view is counted.
+            'slugs' => ['nullable', 'string', 'max:10000'],
         ]);
 
         $query = CatalogListing::eligible()->with(['category', 'city', 'locality']);
@@ -35,6 +40,10 @@ class ListingController extends Controller
                 return ApiResponse::error('category_not_found', 'That category does not exist.', 404);
             }
             $query->where('category_id', $category->id);
+        }
+
+        if (! empty($data['slugs'])) {
+            $query->whereIn('slug', explode(',', $data['slugs']));
         }
 
         if (! empty($data['locality'])) {
@@ -58,7 +67,7 @@ class ListingController extends Controller
         }
 
         ($data['sort'] ?? 'recent') === 'title'
-            ? $query->orderBy('title')
+            ? $query->orderBy('title')->orderBy('id')
             : $query->orderByRaw('COALESCE(refreshed_at, published_at) DESC')->orderByDesc('id');
 
         $perPage = min((int) ($data['per_page'] ?? config('marketplace.pagination.per_page')), config('marketplace.pagination.max_per_page'));
@@ -79,6 +88,22 @@ class ListingController extends Controller
         ]);
     }
 
+    /** The newest eligible listing of each featured category, so the home page can show a varied row in one request. */
+    public function featured()
+    {
+        $slugs = config('marketplace.featured_categories');
+        $categories = CatalogCategory::active()->whereIn('slug', $slugs)->get()->keyBy('slug');
+
+        $rows = collect($slugs)->map(fn (string $slug) => $categories->get($slug))->filter()->map(function (CatalogCategory $category) {
+            $listing = CatalogListing::eligible()->with(['category', 'city', 'locality'])->where('category_id', $category->id)
+                ->orderByRaw('COALESCE(refreshed_at, published_at) DESC')->orderByDesc('id')->first();
+
+            return $listing ? CatalogPresenter::listing($listing, $category->activeFields()->get()) : null;
+        })->filter()->values();
+
+        return ApiResponse::ok($rows);
+    }
+
     public function show(Request $request, ListingViewTracker $views, string $slug)
     {
         $listing = CatalogListing::eligible()->with(['category', 'city', 'locality', 'vendor'])->where('slug', $slug)->first();
@@ -86,9 +111,34 @@ class ListingController extends Controller
             return ApiResponse::error('listing_not_found', 'That listing is not available.', 404);
         }
 
-        $views->record($request, $listing, $request->user('sanctum'));
+        $viewer = $request->user('sanctum');
+        $views->record($request, $listing, $viewer);
 
-        return ApiResponse::ok(CatalogPresenter::listing($listing, $listing->category->activeFields()->get(), detail: true));
+        // The exact pin is a Premium detail: an active customer pass sees it, without spending a contact unlock.
+        $exact = $viewer && app(CustomerEntitlementService::class)->current($viewer) !== null;
+        $response = ApiResponse::ok(CatalogPresenter::listing($listing, $listing->category->activeFields()->get(), detail: true, exactLocation: $exact));
+        // The body differs per viewer; one that carries the exact pin must never be stored by a browser, CDN or proxy.
+        $response->headers->set('Vary', 'Authorization, Cookie');
+        if ($exact) {
+            $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+            $response->headers->set('Pragma', 'no-cache');
+        }
+
+        return $response;
+    }
+
+    public function video(string $slug)
+    {
+        $listing = CatalogListing::eligible()->where('slug', $slug)->first();
+
+        return ListingVideo::response($listing?->video_path);
+    }
+
+    public function photo(string $slug)
+    {
+        $listing = CatalogListing::eligible()->where('slug', $slug)->first();
+
+        return ListingPhoto::response($listing ? ListingPhoto::pick($listing->photoGallery(), request()) : null);
     }
 
     /** Only filterable fields defined for THIS category can be filtered on; keys are checked against that list. */

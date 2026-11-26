@@ -64,7 +64,7 @@ export function ContactPass() {
     <div className="mx-auto max-w-3xl space-y-5 px-4 py-8">
       <div>
         <h1 className="text-2xl font-extrabold text-brand-ink">Contact pass</h1>
-        <p className="mt-1 text-sm text-brand-muted">Reveal the contact details of up to {plan.allowances.contact_reveals} different businesses every {plan.duration_days} days. Reopening a contact you already unlocked is free.</p>
+        <p className="mt-1 text-sm text-brand-muted">{plan ? `Reveal the contact details of up to ${plan.allowances.contact_reveals} different businesses every ${plan.duration_days} days. ` : ''}Reopening a contact you already unlocked is free.</p>
       </div>
 
       {returnTo && !confirmed && <Notice tone="navy">You will be taken back to the listing you came from once your payment is confirmed.</Notice>}
@@ -89,12 +89,16 @@ export function ContactPass() {
         ) : (
           <Notice tone="amber" title="No active pass">Get a pass to reveal business contact details. Browsing is always free.</Notice>
         )}
-        <p className="mt-3 text-sm text-brand-charcoal">{plan.name}: <strong>{plan.price}</strong> for {plan.duration_days} days · {plan.allowances.contact_reveals} distinct unlocks.</p>
-        {active && renewal.extends_existing_expiry && (
+        {plan ? (
+          <p className="mt-3 text-sm text-brand-charcoal">{plan.name}: <strong>{plan.price}</strong> for {plan.duration_days} days · {plan.allowances.contact_reveals} distinct unlocks.</p>
+        ) : (
+          <div className="mt-3"><Notice tone="navy">Passes are not on sale right now. Please check back later.</Notice></div>
+        )}
+        {plan && active && renewal?.extends_existing_expiry && (
           <p className="mt-1 text-xs text-brand-muted">Renewing now adds {plan.duration_days} days after your current expiry: your next period would run to {fmtDate(renewal.new_expires_at)}, with a fresh allowance starting {fmtDate(renewal.new_window_starts_at)}.</p>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="button" className={BTN_ORANGE} disabled={start.isPending || (order !== null && order.status !== 'paid' && order.status !== 'failed')} onClick={() => { if (startInFlight.current) return; startInFlight.current = true; start.mutate(undefined, { onSettled: () => { startInFlight.current = false; } }); }}>{start.isPending ? 'Starting…' : cta}</button>
+          {plan && <button type="button" className={BTN_ORANGE} disabled={start.isPending || (order !== null && order.status !== 'paid' && order.status !== 'failed')} onClick={() => { if (startInFlight.current) return; startInFlight.current = true; start.mutate(undefined, { onSettled: () => { startInFlight.current = false; } }); }}>{start.isPending ? 'Starting…' : cta}</button>}
           {resumable && !order && <button type="button" className={BTN_GHOST} onClick={() => { setOrder(resumable); setStartedHere(true); }}>Continue payment of {resumable.amount}</button>}
           {returnTo && <Link to={returnTo} className="text-sm font-semibold text-brand-navy hover:underline">Back to listing</Link>}
         </div>

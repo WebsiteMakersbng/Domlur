@@ -32,6 +32,7 @@ export interface AdminListingRow {
   bhk: number | null;
   furnishing: string;
   photo_count: number;
+  photo_preview?: string | null;
   views: number;
   posted_at: string | null;
   bumped_at: string | null;

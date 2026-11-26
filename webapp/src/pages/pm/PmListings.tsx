@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { listingsApi } from '@/api/listings';
 import { referenceApi } from '@/api/reference';
 import { formatRupees, isVideoUrl } from '@/lib/format';
+import { PropertyPhoto } from '@/components/listing/PropertyPhoto';
 import { ApiException } from '@/api/client';
 import { LocationPicker } from '@/components/LocationPicker';
 import { DocumentList } from '@/components/DocumentList';
@@ -685,7 +686,7 @@ export function PmListings() {
                       {isVideoUrl(p.path) ? (
                         <video src={p.path} muted playsInline preload="metadata" className="h-20 w-20 rounded-lg object-cover" />
                       ) : (
-                        <img src={p.path} alt="" className="h-20 w-20 rounded-lg object-cover" />
+                        <PropertyPhoto src={p.path} alt="" protectedPreview={l.status !== 'approved'} className="h-20 w-20 rounded-lg object-cover" />
                       )}
                       <button
                         onClick={() => removePhoto.mutate(p.id)}
