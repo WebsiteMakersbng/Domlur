@@ -112,7 +112,7 @@ function toFeatured(r: CatalogListing, categories: CatalogCategory[]): FeaturedI
 
 function SectionHeader({ title, sub, link, icon }: { title: string; sub?: string; link?: { to: string; label: string }; icon?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4">
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
       <div>
         <h2 className="flex items-center gap-2 text-xl font-extrabold text-brand-ink sm:text-2xl">{icon}{title}</h2>
         {sub && <p className="mt-0.5 text-xs text-brand-muted sm:text-sm">{sub}</p>}

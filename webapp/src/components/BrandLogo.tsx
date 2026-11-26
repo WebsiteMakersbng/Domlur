@@ -22,16 +22,17 @@ export function BrandMark({ className = 'h-11 w-11' }: { className?: string }) {
 
 export function BrandLogo({ inverted = false, compact = false }: { inverted?: boolean; compact?: boolean }) {
   return (
-    <span className="flex items-center gap-2">
-      <BrandMark className={compact ? 'h-9 w-8' : 'h-11 w-10'} />
+    <span className="flex items-center gap-2 max-[379px]:gap-1.5">
+      {/* The full-size lockup is a little smaller on narrow phones, where it shares the header row with two buttons. */}
+      <BrandMark className={compact ? 'h-9 w-8' : 'h-11 w-10 max-[399px]:h-9 max-[399px]:w-8 max-[379px]:h-8 max-[379px]:w-7'} />
       <span className="flex flex-col leading-none">
-        <span className={`font-extrabold tracking-tight ${compact ? 'text-xl' : 'text-2xl'}`}>
+        <span className={`font-extrabold tracking-tight ${compact ? 'text-xl' : 'text-2xl max-[399px]:text-lg'}`}>
           <span className={inverted ? 'text-white' : 'text-brand-navy'}>Domlur</span>
           {/* On the navy footer the darkened accent would disappear (2.56:1), so inverted keeps the bright brand hue,
               which clears the 3:1 large-text bar there. */}
           <span className={inverted ? 'text-brand-amber-bright' : 'text-brand-amber'}>.com</span>
         </span>
-        <span className={`mt-1 text-xs font-medium ${inverted ? 'text-white/70' : 'text-brand-navy/80'}`}>
+        <span className={`mt-1 whitespace-nowrap text-xs font-medium ${compact ? '' : 'max-[379px]:text-[10px]'} ${inverted ? 'text-white/70' : 'text-brand-navy/80'}`}>
           Your Local Guide
         </span>
       </span>

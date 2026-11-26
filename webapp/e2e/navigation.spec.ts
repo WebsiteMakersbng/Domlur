@@ -107,6 +107,20 @@ for (const width of [1440, 390]) {
   });
 }
 
+// CI's fallback font (DejaVu Sans) is much wider than the fonts most machines use, and once pushed the header off
+// screen only there. Widening every glyph here makes that failure show up on any machine.
+test('the header fits even with a much wider font', async ({ page }) => {
+  for (const width of [360, 390, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    await page.addStyleTag({ content: 'body, body * { letter-spacing: 0.06em !important; }' });
+    await expect(page.getByRole('navigation', { name: 'Account' })).toBeVisible();
+    expect(await page.evaluate(() => document.querySelector('header')!.scrollWidth), `header at ${width}px`).toBeLessThanOrEqual(width);
+    const account = (await page.getByRole('navigation', { name: 'Account' }).boundingBox())!;
+    expect(account.x + account.width, `account links at ${width}px`).toBeLessThanOrEqual(width);
+  }
+});
+
 test('the footer is hidden on phones only', async ({ page }) => {
   await page.goto('/');
   for (const [width, shown] of [[390, false], [767, false], [768, true], [1440, true]] as const) {

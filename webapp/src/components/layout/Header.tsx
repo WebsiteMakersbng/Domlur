@@ -97,7 +97,7 @@ function HeaderSearch({ id, onDone }: { id: string; onDone?: () => void }) {
 /** A labelled icon link, icon above text (Alerts, Saved, Login). */
 function IconLink({ to, icon: Icon, label, onClick, accent = false }: { to: string; icon: LucideIcon; label: string; onClick?: () => void; accent?: boolean }) {
   return (
-    <Link to={to} onClick={onClick} className="flex min-w-10 flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-xs font-semibold text-brand-ink hover:bg-brand-canvas sm:min-w-12">
+    <Link to={to} onClick={onClick} className="flex min-w-10 flex-col items-center gap-0.5 whitespace-nowrap rounded-lg px-1.5 py-1 text-xs font-semibold text-brand-ink hover:bg-brand-canvas sm:min-w-12">
       <Icon size={21} aria-hidden className={accent ? 'text-brand-amber' : ''} /> {label}
     </Link>
   );
@@ -254,7 +254,7 @@ export function Header() {
     { label: 'My Profile', to: '/profile' },
   ];
   const chipClass = (active: boolean) =>
-    `inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition lg:px-3 xl:px-4 ${active ? 'border-brand-amber bg-brand-amber-soft text-brand-amber-dark' : 'border-brand-hairline bg-brand-surface text-brand-ink hover:border-brand-navy/40 hover:shadow-sm'}`;
+    `inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition lg:gap-1.5 lg:px-2.5 xl:gap-2 xl:px-4 ${active ? 'border-brand-amber bg-brand-amber-soft text-brand-amber-dark' : 'border-brand-hairline bg-brand-surface text-brand-ink hover:border-brand-navy/40 hover:shadow-sm'}`;
   const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs font-semibold text-brand-charcoal aria-[current=page]:text-brand-navy';
 
   return (
@@ -275,9 +275,10 @@ export function Header() {
 
         {/* Brand, search and account */}
         <div className="border-b border-brand-hairline">
-          <div className="mx-auto flex min-h-[4.5rem] max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-6 lg:px-8">
+          <div className="mx-auto flex min-h-[4.5rem] max-w-7xl items-center gap-3 px-4 max-[399px]:gap-2 max-[379px]:px-3 sm:px-6 lg:gap-6 lg:px-8">
             <Link to="/" onClick={closeAll} className="flex shrink-0 items-center py-2"><BrandLogo /></Link>
-            <div className="hidden max-w-xl flex-1 lg:flex"><HeaderSearch id="hs-desktop" onDone={closeAll} /></div>
+            {/* min-w-0: the search gives up width first, so wider fallback fonts never push the account links off screen. */}
+            <div className="hidden min-w-0 max-w-xl flex-1 lg:flex"><HeaderSearch id="hs-desktop" onDone={closeAll} /></div>
             <nav aria-label="Account" className="ml-auto flex items-center gap-1 sm:gap-2">
               <span className="hidden sm:block"><IconLink to="/notifications" icon={Bell} label="Alerts" accent onClick={closeAll} /></span>
               <IconLink to="/saved" icon={Heart} label="Saved" onClick={closeAll} />
@@ -295,7 +296,7 @@ export function Header() {
                 <span className="hidden lg:block"><IconLink to="/login" icon={UserRound} label="Login / Register" /></span>
               )}
               <Link to={MARKETPLACE_ENABLED ? '/post' : '/become-pm'} onClick={closeAll}
-                className="inline-flex items-center gap-1 whitespace-nowrap rounded-2xl bg-brand-amber px-3 py-2.5 sm:ml-1 sm:gap-1.5 sm:px-3.5 text-sm font-bold text-white shadow-md hover:bg-brand-amber-dark lg:px-5 lg:py-3">
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-2xl bg-brand-amber px-3 py-2.5 max-[379px]:px-2 max-[379px]:text-xs sm:ml-1 sm:gap-1.5 sm:px-3.5 text-sm font-bold text-white shadow-md hover:bg-brand-amber-dark lg:px-5 lg:py-3">
                 <Plus size={18} aria-hidden /> <span className="lg:hidden">Post Ad</span><span className="hidden lg:inline">Post Property</span>
               </Link>
             </nav>
@@ -305,7 +306,7 @@ export function Header() {
 
         {/* Category chips */}
         <nav aria-label="Categories" className="relative border-b border-brand-hairline bg-brand-surface" onMouseLeave={() => mega && closeMega()}>
-          <div className="mx-auto flex max-w-7xl items-center gap-2.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] sm:px-6 lg:justify-center lg:gap-1.5 lg:overflow-visible lg:px-6 xl:gap-2.5 xl:px-8 [&::-webkit-scrollbar]:hidden">
+          <div className="mx-auto flex max-w-7xl items-center gap-2.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none] sm:px-6 lg:flex-wrap lg:justify-center lg:gap-1.5 lg:overflow-visible lg:px-6 xl:gap-2.5 xl:px-8 [&::-webkit-scrollbar]:hidden">
             {CHIPS.map(({ label, to, icon: Icon, tint }) => {
               const active = isActive(location.pathname, location.search, to);
               return (
