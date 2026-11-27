@@ -317,6 +317,21 @@ test.describe('header category menus on hover (desktop)', () => {
     await expect(chip).toBeFocused();
   });
 
+  test('keyboard: a menu opened before its options arrive still lands on the first option', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.route('**/marketplace/categories/home-services', async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Categories' }).getByRole('link', { name: 'Services', exact: true }).focus();
+    await page.keyboard.press('ArrowDown');
+    const menu = page.getByRole('region', { name: 'Services menu' });
+    await expect(menu.locator('ul[aria-busy="true"]')).toBeVisible();
+    await expect(menu.locator('ul[aria-busy="true"]')).toHaveCount(0);
+    await expect(menu.getByRole('link').first()).toBeFocused();
+  });
+
   test('on a phone a chip is a plain link (no hover menu)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');

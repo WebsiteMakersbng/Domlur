@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, type LucideIcon } from 'lucide-react';
@@ -20,12 +20,14 @@ function gridFor(count: number): string {
  * The hover panel under a header category chip (desktop only): the category's types as cards linking to the already
  * filtered results, Rent / Buy / Lease shortcuts, a "See all" link and a promo card.
  */
-export function CategoryMegaMenu({ id, label, menu, icon, tint, onPick, onMouseEnter, onMouseLeave }: {
+export function CategoryMegaMenu({ id, label, menu, icon, tint, focusFirst, onFocused, onPick, onMouseEnter, onMouseLeave }: {
   id: string;
   label: string;
   menu: MegaMenu;
   icon: LucideIcon;
   tint: string;
+  focusFirst: boolean;
+  onFocused: () => void;
   onPick: () => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -41,9 +43,18 @@ export function CategoryMegaMenu({ id, label, menu, icon, tint, onPick, onMouseE
     return `/directory/${menu.slug}?${q}`;
   };
   const Promo = menu.promo.icon;
+  const panel = useRef<HTMLDivElement>(null);
+  // Opened from the keyboard: wait for the options, otherwise focus lands on a link further down the loading panel.
+  useEffect(() => {
+    if (!focusFirst || detail.isLoading) return;
+    // Someone who has already moved elsewhere while it loaded is left where they are.
+    const at = document.activeElement;
+    if (at?.getAttribute('data-mega-chip') === label) panel.current?.querySelector('a')?.focus();
+    onFocused();
+  }, [focusFirst, detail.isLoading, label, onFocused]);
 
   return (
-    <div id={id} role="region" aria-label={`${label} menu`} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}
+    <div ref={panel} id={id} role="region" aria-label={`${label} menu`} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}
       className="absolute inset-x-0 top-full hidden border-b border-brand-hairline bg-brand-surface shadow-[0_24px_40px_-24px_rgba(15,23,42,0.35)] lg:block">
       <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_15rem] gap-6 px-6 xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-8 py-6 xl:px-8">
         <div className="min-w-0">

@@ -19,5 +19,7 @@ php artisan db:seed --class=E2eMarketplaceSeeder --force >/dev/null
 # The suite drives every public page from one IP far faster than a visitor would, so the per-minute directory limit is
 # raised for this throwaway process only. MarketplaceThrottleIsolationTest covers the limit itself.
 export MARKETPLACE_PUBLIC_PER_MINUTE=2000
+# Likewise for the sign-in limit (see the router script).
+export E2E_SEPARATE_LOGINS=1
 export PHP_CLI_SERVER_WORKERS=4
 exec php -S 127.0.0.1:8000 tests/Support/e2e_server.php

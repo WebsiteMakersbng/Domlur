@@ -189,11 +189,13 @@ export function Header() {
   // A panel opened on another page (e.g. before pressing Back) is not shown.
   const mega = megaState && megaState.at === here ? megaState.label : null;
   const setMega = (label: string | null) => setMegaState(label ? { label, at: here } : null);
+  // Set by the Down arrow: the panel takes focus as soon as its options are there.
+  const [focusMega, setFocusMega] = useState(false);
   const megaTimer = useRef<number | undefined>(undefined);
   const canHover = () => window.matchMedia('(hover: hover) and (min-width: 1024px)').matches;
   const openMega = (label: string, delay = 120) => {
     window.clearTimeout(megaTimer.current);
-    megaTimer.current = window.setTimeout(() => { setMoreOpen(false); setMega(label); }, delay);
+    megaTimer.current = window.setTimeout(() => { setMoreOpen(false); setFocusMega(false); setMega(label); }, delay);
   };
   const closeMega = (delay = 180) => {
     window.clearTimeout(megaTimer.current);
@@ -324,7 +326,7 @@ export function Header() {
                       keepMega();
                       setMoreOpen(false);
                       setMega(label);
-                      window.setTimeout(() => document.querySelector<HTMLElement>('#category-mega-menu a')?.focus(), 0);
+                      setFocusMega(true);
                     },
                   } : {})}>
                   <Icon size={18} aria-hidden className={tint} /> {label}
@@ -356,6 +358,7 @@ export function Header() {
           {mega && MEGA_MENUS[mega] && (() => {
             const chip = CHIPS.find((c) => c.label === mega)!;
             return <CategoryMegaMenu id="category-mega-menu" label={mega} menu={MEGA_MENUS[mega]} icon={chip.icon} tint={chip.tint}
+              focusFirst={focusMega} onFocused={() => setFocusMega(false)}
               onPick={() => { setMega(null); closeAll(); }} onMouseEnter={keepMega} onMouseLeave={() => closeMega()} />;
           })()}
         </nav>
