@@ -197,19 +197,23 @@ test('vendor onboarding, verification, paid plan, service rejection/correction/p
   const saved = page.locator('li').filter({ hasText: 'Fictional Journey Service' });
   await expect(saved).toHaveCount(1);
   await saved.getByRole('button', { name: 'Submit for review', exact: true }).click();
+  await expect(saved.getByRole('button', { name: 'Submit for review', exact: true })).toHaveCount(0);
   await staff.goto('/admin/listing-review');
   const item = staff.locator('li').filter({ hasText: 'Fictional Journey Service' });
   await item.getByRole('button', { name: 'Reject…', exact: true }).click();
   await item.getByRole('textbox').fill('Please add a useful description.');
   await item.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(item).toHaveCount(0); // saved: it has left the review queue
   await page.reload();
   await expect(page.getByText('Please add a useful description.')).toBeVisible();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByLabel('Description', { exact: true }).fill('Fictional plumbing service for testing.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Submit for review', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Submit for review', exact: true })).toHaveCount(0);
   await staff.reload();
   await item.getByRole('button', { name: 'Approve', exact: true }).click();
+  await expect(item).toHaveCount(0); // the public page is only updated once the approval is saved
   await page.goto('/directory/home-services');
   await expect(page.getByText('Fictional Journey Service', { exact: true })).toBeVisible();
   await staffContext.close();
