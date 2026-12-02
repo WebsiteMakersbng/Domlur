@@ -117,27 +117,22 @@ test.describe('home Popular Categories', () => {
     }
   });
 
-  test('every category picture loads, and pictures stay out of the accessible name', async ({ page }) => {
+  test('every tile shows a coloured icon, its name and its listing count', async ({ page, request }) => {
+    const categories = ((await (await request.get(`${API}/marketplace/categories`)).json()).data) as { name: string; listing_count: number }[];
     await page.goto('/');
     const area = section(page, 'Popular Categories');
-    const images = area.locator('img');
-    await expect.poll(() => images.count()).toBeGreaterThan(0);
-
-    // Lazy images only load near the viewport, so bring the section into view first.
-    await area.scrollIntoViewIfNeeded();
-    const count = await images.count();
-    for (let i = 0; i < count; i++) {
-      const img = images.nth(i);
-      await img.scrollIntoViewIfNeeded();
-      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
-      // Decorative: the category name under the picture already names the tile.
-      await expect(img).toHaveAttribute('alt', '');
+    const tiles = area.getByRole('link').filter({ hasNotText: 'View All Categories' });
+    await expect(tiles).toHaveCount(categories.length);
+    for (const c of categories) {
+      const tile = tiles.filter({ hasText: c.name }).first();
+      await expect(tile.locator('svg').first()).toBeVisible();
+      await expect(tile).toContainText(`${c.listing_count} ${c.listing_count === 1 ? 'Listing' : 'Listings'}`);
     }
   });
 
   test('keyboard users can reach and open a category tile', async ({ page }) => {
     await page.goto('/');
-    const tile = section(page, 'Popular Categories').getByRole('link', { name: 'Restaurants', exact: true });
+    const tile = section(page, 'Popular Categories').getByRole('link', { name: /^Restaurants/ });
     await tile.focus();
     await expect(tile).toBeFocused();
     await page.keyboard.press('Enter');

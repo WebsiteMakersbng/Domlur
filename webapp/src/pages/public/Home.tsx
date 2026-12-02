@@ -2,7 +2,7 @@ import { createElement, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, Briefcase, Building2, CalendarDays, ChevronRight, Clock, Handshake, House, Hospital, LayoutGrid, MapPin, MapPinned, MessageCircle, Megaphone, Search, Star, Tag, Utensils, Wrench, type LucideIcon,
+  ArrowRight, Briefcase, Building2, CalendarDays, Car, ChevronRight, CirclePlus, Clock, Dumbbell, GraduationCap, Handshake, House, Hospital, LayoutGrid, MapPin, MapPinned, MessageCircle, Megaphone, PawPrint, Scissors, Search, Shirt, ShoppingCart, Smartphone, Sofa, Sprout, Star, Tag, Utensils, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { listingsApi } from '@/api/listings';
 import { marketplaceApi } from '@/api/marketplace';
@@ -25,26 +25,40 @@ const UPDATE_BADGE: Record<LocalUpdate['tag'], string> = {
   Event: 'bg-brand-navy',
 };
 
-// Categories that have a photo cut-out in public/categories (sources in CREDITS.md there). A category staff add later
-// has none yet, so its tile shows the category's icon instead of a broken image.
-const CATEGORY_PHOTOS = new Set([
-  'restaurants', 'pg-rentals', 'real-estate', 'clinics-hospitals', 'gyms-fitness', 'grocery-stores', 'salons-spas', 'home-services',
-  'mobiles-electronics', 'vehicles', 'home-furniture', 'jobs', 'fashion-beauty', 'pets', 'agriculture-farming', 'education-tutoring',
-]);
+// Each category's line icon and colour, like the OLX / RentHub360 category rows: a white card, a coloured outline icon,
+// the name in bold and the number of listings underneath. A category staff add later falls back to its stored icon.
+const CATEGORY_LOOK: Record<string, { icon: LucideIcon; color: string }> = {
+  restaurants: { icon: Utensils, color: 'text-orange-500' },
+  'pg-rentals': { icon: House, color: 'text-blue-800' },
+  'real-estate': { icon: Building2, color: 'text-green-600' },
+  'clinics-hospitals': { icon: CirclePlus, color: 'text-red-500' },
+  'gyms-fitness': { icon: Dumbbell, color: 'text-purple-600' },
+  'grocery-stores': { icon: ShoppingCart, color: 'text-amber-500' },
+  'salons-spas': { icon: Scissors, color: 'text-teal-600' },
+  'home-services': { icon: Wrench, color: 'text-blue-600' },
+  'mobiles-electronics': { icon: Smartphone, color: 'text-indigo-600' },
+  vehicles: { icon: Car, color: 'text-rose-600' },
+  'home-furniture': { icon: Sofa, color: 'text-orange-700' },
+  jobs: { icon: Briefcase, color: 'text-violet-600' },
+  'fashion-beauty': { icon: Shirt, color: 'text-pink-600' },
+  pets: { icon: PawPrint, color: 'text-amber-700' },
+  'agriculture-farming': { icon: Sprout, color: 'text-lime-600' },
+  'education-tutoring': { icon: GraduationCap, color: 'text-sky-600' },
+};
 
-/** One category: a soft grey tile with a picture of the thing, and the name underneath. */
-function CategoryTile({ slug, name, icon, to, onClick }: { slug: string; name: string; icon?: string | null; to?: string; onClick?: () => void }) {
+/** One category: a white card with a coloured line icon, the name and its listing count. */
+function CategoryTile({ slug, name, icon, count, to, onClick }: { slug: string; name: string; icon?: string | null; count?: number; to?: string; onClick?: () => void }) {
+  const look = CATEGORY_LOOK[slug];
   const inner = (
     <>
-      <span className="grid aspect-square w-full max-w-32 grid-cols-1 grid-rows-1 place-items-center overflow-hidden rounded-xl bg-brand-canvas p-2 transition group-hover:bg-brand-navy-soft sm:p-3 lg:p-4">
-        {CATEGORY_PHOTOS.has(slug)
-          ? <img src={`/categories/${slug}.webp`} alt="" width={96} height={96} loading="lazy" className="h-full min-h-0 w-full object-contain transition-transform group-hover:scale-105 motion-reduce:transition-none" />
-          : createElement(categoryIcon(icon), { className: 'h-10 w-10 text-brand-navy', strokeWidth: 1.5, 'aria-hidden': true })}
+      <span className="grid h-12 w-12 place-items-center sm:h-14 sm:w-14">
+        {createElement(look?.icon ?? categoryIcon(icon), { className: `h-9 w-9 sm:h-11 sm:w-11 ${look?.color ?? 'text-brand-navy'}`, strokeWidth: 1.6, 'aria-hidden': true })}
       </span>
-      <span className="mt-2.5 text-xs font-medium leading-snug text-brand-ink sm:text-[15px]">{name}</span>
+      <span className="mt-2 text-xs font-bold leading-snug text-brand-ink sm:text-sm">{name}</span>
+      {count !== undefined && <span className="mt-1 text-[10px] text-brand-muted sm:text-xs">{count} {count === 1 ? 'Listing' : 'Listings'}</span>}
     </>
   );
-  const cls = 'group flex w-full flex-col items-center text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy';
+  const cls = 'group flex h-full w-full flex-col items-center rounded-xl border border-brand-hairline bg-brand-surface px-1.5 py-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-brand-navy/40 hover:shadow-md motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy';
   return to ? <Link to={to} className={cls}>{inner}</Link> : <button type="button" onClick={onClick} className={cls}>{inner}</button>;
 }
 
@@ -240,9 +254,9 @@ export function Home() {
           <SectionHeader title="Popular Categories" link={{ to: MARKETPLACE_ENABLED ? '/directory' : '/browse', label: 'View All Categories' }} />
           {/* 16 categories, so the column count must divide evenly: 4 on phones and tablets, 8 from lg. A 5-column
               step in between would leave a single orphaned tile on its own row. */}
-          <div className="grid grid-cols-4 items-start gap-x-3 gap-y-5 sm:gap-x-6 lg:grid-cols-8 lg:gap-y-8">
+          <div className="grid grid-cols-4 items-stretch gap-2 sm:gap-4 lg:grid-cols-8">
             {MARKETPLACE_ENABLED && catalogCategories
-              ? catalogCategories.map((c) => <CategoryTile key={c.slug} slug={c.slug} name={c.name} icon={c.icon} to={`/directory/${c.slug}`} />)
+              ? catalogCategories.map((c) => <CategoryTile key={c.slug} slug={c.slug} name={c.name} icon={c.icon} count={c.listing_count} to={`/directory/${c.slug}`} />)
               : FALLBACK_CATEGORIES.map(({ slug, label, q }) => MARKETPLACE_ENABLED
                   // Still loading the live list: these eight slugs are fixed, so the tiles can already link to their pages.
                   ? <CategoryTile key={slug} slug={slug} name={label} to={`/directory/${slug}`} />
