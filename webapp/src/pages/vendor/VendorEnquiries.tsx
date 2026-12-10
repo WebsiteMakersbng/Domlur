@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, HandCoins } from 'lucide-react';
+import { Briefcase, CalendarCheck, HandCoins } from 'lucide-react';
 import { vendorApi } from '@/api/vendor';
 import { useVendor } from './vendorContext';
 import { BTN_GHOST, BTN_PRIMARY, Card, INPUT, Notice, StatusBadge } from '@/components/marketplace/ui';
@@ -18,7 +18,7 @@ const TABS: { value: EnquiryStatus | 'all'; label: string }[] = [
 const SLOT: Record<string, string> = { morning: 'Morning (9am to 12pm)', afternoon: 'Afternoon (12pm to 4pm)', evening: 'Evening (4pm to 7pm)' };
 const STATUS_LABEL: Record<EnquiryStatus, string> = { new: 'New', accepted: 'Accepted', declined: 'Declined', closed: 'Closed' };
 
-/** Site visit requests and offers from customers. Replies go back to the customer as a notification. */
+/** Site visit requests, offers and job applications from customers. Replies go back to the customer as a notification. */
 export function VendorEnquiries() {
   const vendor = useVendor();
   const [tab, setTab] = useState<EnquiryStatus | 'all'>('new');
@@ -33,7 +33,7 @@ export function VendorEnquiries() {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-extrabold text-brand-ink">Enquiries</h1>
-        <p className="mt-1 text-sm text-brand-muted">Site visit requests and offers from customers. Accept or decline, with an optional reply. Customers never see your contact details through this; they unlock those with a contact pass.</p>
+        <p className="mt-1 text-sm text-brand-muted">Site visit requests, offers and job applications from customers. Accept or decline, with an optional reply. Customers never see your contact details through this; they unlock those with a contact pass.</p>
       </div>
       <div role="tablist" aria-label="Filter enquiries" className="flex flex-wrap gap-2">
         {TABS.map((t) => (
@@ -46,7 +46,7 @@ export function VendorEnquiries() {
       {list.isLoading ? <SkeletonGrid count={2} />
         : list.error ? <ErrorState error={list.error} onRetry={() => list.refetch()} />
         : (list.data?.data ?? []).length === 0 ? (
-          <EmptyState title={tab === 'new' ? 'No new enquiries' : 'Nothing here yet'} hint="When customers book a site visit or make an offer on one of your services, it appears here." />
+          <EmptyState title={tab === 'new' ? 'No new enquiries' : 'Nothing here yet'} hint="When customers book a site visit, make an offer, or apply for a job on one of your listings, it appears here." />
         ) : (
           <>
             <ul className="space-y-3">
@@ -73,6 +73,7 @@ function EnquiryRow({ vendorId, enquiry: e }: { vendorId: number; enquiry: Vendo
     onSuccess: () => qc.invalidateQueries({ queryKey: ['vendor', vendorId, 'enquiries'] }),
   });
   const isVisit = e.kind === 'visit';
+  const isApply = e.kind === 'apply';
 
   return (
     <li>
@@ -80,8 +81,10 @@ function EnquiryRow({ vendorId, enquiry: e }: { vendorId: number; enquiry: Vendo
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-2 font-bold text-brand-ink">
-              {isVisit ? <CalendarCheck size={18} aria-hidden className="text-brand-amber" /> : <HandCoins size={18} aria-hidden className="text-brand-amber" />}
-              {isVisit ? 'Site visit request' : 'Offer'} from {e.customer.first_name}
+              {isVisit ? <CalendarCheck size={18} aria-hidden className="text-brand-amber" />
+                : isApply ? <Briefcase size={18} aria-hidden className="text-brand-amber" />
+                : <HandCoins size={18} aria-hidden className="text-brand-amber" />}
+              {isVisit ? 'Site visit request' : isApply ? 'Job application' : 'Offer'} from {e.customer.first_name}
             </p>
             {e.listing && <p className="mt-0.5 truncate text-sm text-brand-muted">for <Link to={`/directory/${e.listing.category_slug ?? ''}/${e.listing.slug}`} className="font-semibold text-brand-navy underline">{e.listing.title}</Link></p>}
           </div>
@@ -92,6 +95,11 @@ function EnquiryRow({ vendorId, enquiry: e }: { vendorId: number; enquiry: Vendo
             <>
               <div><dt className="inline font-semibold">Preferred date: </dt><dd className="inline">{fmtDate(e.preferred_date)}</dd></div>
               <div><dt className="inline font-semibold">Time: </dt><dd className="inline">{e.time_slot ? SLOT[e.time_slot] : 'Any time'}</dd></div>
+            </>
+          ) : isApply ? (
+            <>
+              <div><dt className="inline font-semibold">Experience: </dt><dd className="inline">{e.experience ?? '—'}</dd></div>
+              <div><dt className="inline font-semibold">Availability: </dt><dd className="inline">{e.availability ?? '—'}</dd></div>
             </>
           ) : (
             <div><dt className="inline font-semibold">Offer: </dt><dd className="inline">₹{(e.offer_amount ?? 0).toLocaleString('en-IN')}</dd></div>
@@ -104,7 +112,9 @@ function EnquiryRow({ vendorId, enquiry: e }: { vendorId: number; enquiry: Vendo
           <div className="mt-3 space-y-2">
             <label htmlFor={`reply-${e.id}`} className="block text-xs font-bold text-brand-charcoal">Reply (optional)</label>
             <textarea id={`reply-${e.id}`} rows={2} maxLength={500} value={reply} onChange={(ev) => setReply(ev.target.value)} className={INPUT}
-              placeholder={isVisit ? 'e.g. See you on Saturday morning. Ask for the caretaker at the gate.' : 'e.g. Thanks, we can do this price if you move in this month.'} />
+              placeholder={isVisit ? 'e.g. See you on Saturday morning. Ask for the caretaker at the gate.'
+                : isApply ? 'e.g. Thanks for applying! Please come in for an interview on Saturday at 11am.'
+                : 'e.g. Thanks, we can do this price if you move in this month.'} />
             <p className="text-xs text-brand-muted">No phone numbers, emails or links.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={BTN_PRIMARY} disabled={respond.isPending} onClick={() => respond.mutate('accepted')}>Accept</button>

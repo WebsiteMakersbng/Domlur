@@ -386,11 +386,13 @@ export interface PlanTransition {
 
 // ---- Site visits and offers (Enquiries inbox) --------------------------------
 
-export type EnquiryKind = 'visit' | 'offer';
+export type EnquiryKind = 'visit' | 'offer' | 'apply';
 export type EnquiryStatus = 'new' | 'accepted' | 'declined' | 'closed';
 export type TimeSlot = 'morning' | 'afternoon' | 'evening';
+export type ExperienceLevel = 'Fresher' | 'Under 1 year' | '1-3 years' | '3-5 years' | '5+ years';
+export type Availability = 'Immediate' | 'Within 15 days' | 'Within 1 month' | 'Flexible';
 
-/** A customer's visit request or offer. Never carries the business's name or contact, nor the customer's. */
+/** A customer's visit request, offer, or job application. Never carries the business's name or contact, nor the customer's. */
 export interface Enquiry {
   id: number;
   kind: EnquiryKind;
@@ -399,6 +401,8 @@ export interface Enquiry {
   time_slot: TimeSlot | null;
   /** Whole rupees. */
   offer_amount: number | null;
+  experience: string | null;
+  availability: string | null;
   note: string | null;
   vendor_reply: string | null;
   responded_at: string | null;
@@ -416,5 +420,7 @@ export interface EnquiryInput {
   preferred_date?: string;
   time_slot?: TimeSlot;
   offer_amount?: number;
+  experience?: ExperienceLevel;
+  availability?: Availability;
   note?: string;
 }

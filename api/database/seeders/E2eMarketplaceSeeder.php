@@ -53,6 +53,23 @@ class E2eMarketplaceSeeder extends Seeder
             'status' => 'published', 'published_at' => now()->subDays(20 - $i),
         ]));
 
+        // A hiring business and published job listing for the job-page browser suite.
+        $jobs = CatalogCategory::where('slug', 'jobs')->firstOrFail();
+        $employer = $this->vendor('E2E Hiring Co', 'e2e-hiring-co', 'hr.owner@e2e.test', $city, $domlur, $jobs, paid: true);
+        $employer->contact()->create(['phone' => '9000022222', 'email' => 'hr@hiring.example', 'consent_at' => now()]);
+        CatalogListing::create([
+            'vendor_id' => $employer->id, 'category_id' => $jobs->id, 'city_id' => $city->id, 'locality_id' => $domlur->id,
+            'title' => 'E2E Front Office Executive', 'slug' => 'e2e-job-01',
+            'summary' => 'Clinic reception and appointment coordination in Domlur.',
+            'description' => "Manage front-desk visitor check-in, phone reception, and daily appointment scheduling.\n\nFriendly communication and basic computer skills required.",
+            'attributes' => [
+                'job_type' => 'Full-time', 'role' => 'Office & admin', 'company_name' => 'E2E Care Clinic',
+                'experience' => 'Fresher', 'openings' => 2, 'qualification' => 'Graduate', 'work_shift' => 'Day shift',
+                'skills' => 'Front desk, scheduling, MS Office', 'work_from_home' => false, 'monthly_salary' => 18000,
+            ],
+            'status' => 'published', 'published_at' => now()->subDay(),
+        ]);
+
         // A verified business with no plan yet, for the vendor checkout journey.
         $this->vendor('E2E Fresh Vendor', 'e2e-fresh-vendor', 'fresh.vendor@e2e.test', $city, $domlur, $category, paid: false);
         // A verified business that never gets a plan, for the "save a draft, cannot publish" posting check.
@@ -94,7 +111,7 @@ class E2eMarketplaceSeeder extends Seeder
         // Tokens for the browser tests' API-level steps. /auth/login shares one per-IP throttle bucket with every other
         // throttled route, so a suite that logs in repeatedly would trip it; the journey's own UI login still uses the real form.
         if ($file = env('E2E_TOKENS_FILE')) {
-            $emails = ['unpaid@e2e.test', 'expired@e2e.test', 'repeat@e2e.test', 'nine@e2e.test', 'race@e2e.test', 'fresh.vendor@e2e.test', 'expiring@e2e.test', 'double@e2e.test', 'a11y@e2e.test', 'stay.owner@e2e.test', 'reporter@e2e.test'];
+            $emails = ['unpaid@e2e.test', 'expired@e2e.test', 'repeat@e2e.test', 'nine@e2e.test', 'race@e2e.test', 'fresh.vendor@e2e.test', 'expiring@e2e.test', 'double@e2e.test', 'a11y@e2e.test', 'stay.owner@e2e.test', 'hr.owner@e2e.test', 'reporter@e2e.test', 'caller@e2e.test', 'enquirer@e2e.test'];
             file_put_contents($file, json_encode(collect($emails)->mapWithKeys(fn ($e) => [$e => User::where('email', $e)->firstOrFail()->createToken('e2e')->plainTextToken])->all()));
         }
     }

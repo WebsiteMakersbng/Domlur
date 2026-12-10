@@ -6,7 +6,7 @@ import { enquiryApi } from '@/api/marketplace';
 import { ApiException } from '@/api/client';
 import { BTN_GHOST, INPUT, Notice } from '@/components/marketplace/ui';
 import { errText } from '@/lib/marketplaceFormat';
-import type { EnquiryKind, TimeSlot } from '@/types/marketplace';
+import type { Availability, EnquiryKind, ExperienceLevel, TimeSlot } from '@/types/marketplace';
 
 /** Visit dates are Bengaluru calendar days, matching the API's check (today up to 60 days ahead). */
 const ZONE = 'Asia/Kolkata';
@@ -20,18 +20,22 @@ const SLOTS: { value: TimeSlot; label: string; hint: string }[] = [
   { value: 'evening', label: 'Evening', hint: '4pm to 7pm' },
 ];
 
+const EXPERIENCE_LEVELS: ExperienceLevel[] = ['Fresher', 'Under 1 year', '1-3 years', '3-5 years', '5+ years'];
+const AVAILABILITIES: Availability[] = ['Immediate', 'Within 15 days', 'Within 1 month', 'Flexible'];
+
 const PRIMARY =
   'w-full rounded-xl bg-brand-amber py-2.5 text-sm font-bold text-white hover:bg-brand-amber-dark disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-navy';
 
 /**
- * "Book site visit" / "Make an offer" as a native modal <dialog>: the rest of the page is inert while it is open, Escape
- * closes it, and it is labelled by its heading. The request goes to the business's Enquiries inbox; no contact is exchanged.
+ * "Book site visit", "Make an offer", or "Apply for this job" as a native modal <dialog>: the rest of the page is
+ * inert while it is open, Escape closes it, and it is labelled by its heading. The request goes to the business's
+ * Enquiries inbox; no contact is exchanged.
  */
 export function EnquiryDialog({ kind, slug, listingTitle, price, onClose }: {
   kind: EnquiryKind;
   slug: string;
   listingTitle: string;
-  /** The listing's displayed price, for context on an offer. */
+  /** The listing's displayed price (or salary), for context on an offer/application. */
   price: { amount: string; unit: string } | null;
   onClose: () => void;
 }) {
@@ -41,6 +45,8 @@ export function EnquiryDialog({ kind, slug, listingTitle, price, onClose }: {
   const [date, setDate] = useState('');
   const [slot, setSlot] = useState<TimeSlot | ''>('');
   const [amount, setAmount] = useState('');
+  const [experience, setExperience] = useState<ExperienceLevel | ''>('');
+  const [availability, setAvailability] = useState<Availability | ''>('');
   const [note, setNote] = useState('');
 
   useEffect(() => {
@@ -51,7 +57,9 @@ export function EnquiryDialog({ kind, slug, listingTitle, price, onClose }: {
   const send = useMutation({
     mutationFn: () => enquiryApi.create(slug, kind === 'visit'
       ? { kind, preferred_date: date, time_slot: slot as TimeSlot, note: note.trim() || undefined }
-      : { kind, offer_amount: Number(amount), note: note.trim() || undefined }),
+      : kind === 'apply'
+        ? { kind, experience: experience as ExperienceLevel, availability: availability as Availability, note: note.trim() || undefined }
+        : { kind, offer_amount: Number(amount), note: note.trim() || undefined }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['marketplace', 'enquiries', 'mine'] }),
   });
 
@@ -59,9 +67,12 @@ export function EnquiryDialog({ kind, slug, listingTitle, price, onClose }: {
   const max = kolkataDay(60);
   const amountOk = /^\d+$/.test(amount) && Number(amount) > 0 && Number(amount) <= 1_000_000_000;
   const dateOk = date !== '' && date >= min && date <= max;
-  const ready = kind === 'visit' ? dateOk && slot !== '' : amountOk;
-  const heading = kind === 'visit' ? 'Book a site visit' : 'Make an offer';
+  const ready = kind === 'visit' ? dateOk && slot !== ''
+    : kind === 'apply' ? experience !== '' && availability !== ''
+    : amountOk;
+  const heading = kind === 'visit' ? 'Book a site visit' : kind === 'apply' ? 'Apply for this job' : 'Make an offer';
   const already = send.error instanceof ApiException && send.error.code === 'enquiry_already_open';
+  const targetHash = kind === 'apply' ? '/interested#job-applications' : '/interested#requests';
 
   return (
     <dialog ref={ref} aria-labelledby={`${id}-h`} onClose={onClose}
@@ -74,11 +85,15 @@ export function EnquiryDialog({ kind, slug, listingTitle, price, onClose }: {
 
       {send.isSuccess ? (
         <div className="mt-4 space-y-3">
-          <Notice tone="green" title={kind === 'visit' ? 'Visit request sent' : 'Offer sent'}>
-            The business will reply in your requests. We will also send you a notification.
+          <Notice tone="green" title={kind === 'visit' ? 'Visit request sent' : kind === 'apply' ? 'Application sent' : 'Offer sent'}>
+            {kind === 'apply'
+              ? 'The hiring team will review your application and reply in your requests. We will also send you a notification.'
+              : 'The business will reply in your requests. We will also send you a notification.'}
           </Notice>
           <div className="flex flex-wrap gap-2">
-            <Link to="/interested#requests" className="rounded-lg bg-brand-navy px-4 py-2 text-sm font-bold text-white hover:bg-brand-navy-dark">View my requests</Link>
+            <Link to={targetHash} className="rounded-lg bg-brand-navy px-4 py-2 text-sm font-bold text-white hover:bg-brand-navy-dark">
+              {kind === 'apply' ? 'View my applications' : 'View my requests'}
+            </Link>
             <button type="button" onClick={() => ref.current?.close()} className={BTN_GHOST}>Done</button>
           </div>
         </div>
@@ -103,6 +118,31 @@ export function EnquiryDialog({ kind, slug, listingTitle, price, onClose }: {
                 </div>
               </fieldset>
             </>
+          ) : kind === 'apply' ? (
+            <>
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-bold text-brand-charcoal">Your experience</legend>
+                <div className="flex flex-wrap gap-2">
+                  {EXPERIENCE_LEVELS.map((lvl) => (
+                    <label key={lvl} className={`inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-navy/40 ${experience === lvl ? 'border-brand-navy bg-brand-navy text-white' : 'border-brand-hairline text-brand-charcoal hover:bg-brand-canvas'}`}>
+                      <input type="radio" name={`${id}-exp`} value={lvl} checked={experience === lvl} onChange={() => setExperience(lvl)} className="sr-only" required />
+                      {lvl}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-bold text-brand-charcoal">When can you join?</legend>
+                <div className="flex flex-wrap gap-2">
+                  {AVAILABILITIES.map((av) => (
+                    <label key={av} className={`inline-flex min-h-9 cursor-pointer items-center rounded-full border px-3.5 py-1.5 text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-navy/40 ${availability === av ? 'border-brand-navy bg-brand-navy text-white' : 'border-brand-hairline text-brand-charcoal hover:bg-brand-canvas'}`}>
+                      <input type="radio" name={`${id}-avail`} value={av} checked={availability === av} onChange={() => setAvailability(av)} className="sr-only" required />
+                      {av}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </>
           ) : (
             <div>
               <label htmlFor={`${id}-a`} className="mb-1 block text-xs font-bold text-brand-charcoal">Your offer (₹)</label>
@@ -116,17 +156,25 @@ export function EnquiryDialog({ kind, slug, listingTitle, price, onClose }: {
           )}
 
           <div>
-            <label htmlFor={`${id}-n`} className="mb-1 block text-xs font-bold text-brand-charcoal">Note (optional)</label>
-            <textarea id={`${id}-n`} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={INPUT} aria-describedby={`${id}-nh`} />
-            <p id={`${id}-nh`} className="mt-1 text-xs text-brand-muted">Please don't share phone numbers, emails or links. The business replies to you here. {note.length}/500</p>
+            <label htmlFor={`${id}-n`} className="mb-1 block text-xs font-bold text-brand-charcoal">
+              {kind === 'apply' ? 'Skills & short note (optional)' : 'Note (optional)'}
+            </label>
+            <textarea id={`${id}-n`} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder={kind === 'apply' ? 'Briefly share relevant work experience, skills, or shift preference.' : undefined}
+              className={INPUT} aria-describedby={`${id}-nh`} />
+            <p id={`${id}-nh`} className="mt-1 text-xs text-brand-muted">
+              {kind === 'apply'
+                ? `Please don't share phone numbers, emails or links. The hiring team replies to you here. ${note.length}/500`
+                : `Please don't share phone numbers, emails or links. The business replies to you here. ${note.length}/500`}
+            </p>
           </div>
 
           {send.error && (already
-            ? <Notice tone="navy">{send.error.message} <Link to="/interested#requests" className="font-bold underline">View my requests</Link></Notice>
+            ? <Notice tone="navy">{send.error.message} <Link to={targetHash} className="font-bold underline">{kind === 'apply' ? 'View my applications' : 'View my requests'}</Link></Notice>
             : <Notice tone="red">{errText(send.error)}</Notice>)}
 
           <button type="submit" disabled={!ready || send.isPending} className={PRIMARY}>
-            {send.isPending ? 'Sending…' : kind === 'visit' ? 'Send visit request' : 'Send offer'}
+            {send.isPending ? 'Sending…' : kind === 'visit' ? 'Send visit request' : kind === 'apply' ? 'Submit application' : 'Send offer'}
           </button>
           <p className="text-center text-xs text-brand-muted">Free. Your contact details are not shared.</p>
         </form>

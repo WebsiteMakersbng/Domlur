@@ -72,7 +72,7 @@ export function CategoryResults({ slug }: { slug: string }) {
   const total = list.data?.meta.total;
   const name = detail.data?.category.name ?? '';
   const Icon = categoryIcon(detail.data?.category.icon);
-  const noun = isPg ? ['property', 'properties'] : ['result', 'results'];
+  const noun = isPg ? ['property', 'properties'] : slug === 'jobs' ? ['job', 'jobs'] : ['result', 'results'];
 
   const update = (key: string, nextValue: string) => {
     const next = new URLSearchParams(params);
@@ -245,7 +245,7 @@ export function CategoryResults({ slug }: { slug: string }) {
                   return (
                     <ResultCard key={listing.id} href={href(listing)} title={listing.title} list={view === 'list'} icon={Icon}
                       location={locationOf(listing)} facts={factsLine(listing, isPg ? 2 : 3)} price={priceOf(listing)} photo={catalogPhoto(listing)}
-                      saved={{ on: saved.includes(listing.slug), toggle: () => toggleSaved(listing.slug), noun: 'property' }}
+                      saved={{ on: saved.includes(listing.slug), toggle: () => toggleSaved(listing.slug), noun: isPg ? 'property' : 'listing' }}
                       compare={<label className="flex min-h-9 items-center gap-2 text-sm">
                         <input type="checkbox" checked={checked} disabled={!checked && selected.length >= 3} onChange={() => toggleCompare(listing)} className="h-4 w-4 accent-brand-navy" /> Compare
                       </label>} />
@@ -269,11 +269,11 @@ export function CategoryResults({ slug }: { slug: string }) {
         })}</div>
         <button className="ml-auto text-sm font-semibold text-brand-navy" onClick={() => setSelected([])}>Clear</button>
         <button className={primary} disabled={selected.length < 2} onClick={() => comparison.current?.showModal()}>
-          Compare<span className="hidden sm:inline"> {isPg ? 'properties' : 'listings'}</span><ChevronRight size={16} aria-hidden />
+          Compare<span className="hidden sm:inline"> {isPg ? 'properties' : slug === 'jobs' ? 'jobs' : 'listings'}</span><ChevronRight size={16} aria-hidden />
         </button>
       </div>}
       <dialog ref={comparison} aria-labelledby="results-comparison-title" className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-slate-200 p-5 shadow-xl backdrop:bg-slate-950/50">
-        <div className="mb-4 flex items-center justify-between gap-3"><h2 id="results-comparison-title" className="text-xl font-extrabold">Compare properties</h2>
+        <div className="mb-4 flex items-center justify-between gap-3"><h2 id="results-comparison-title" className="text-xl font-extrabold">{isPg ? 'Compare properties' : slug === 'jobs' ? 'Compare jobs' : 'Compare listings'}</h2>
           <form method="dialog"><button aria-label="Close comparison" className={field}><X size={18} aria-hidden /></button></form>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">{selected.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 p-3">

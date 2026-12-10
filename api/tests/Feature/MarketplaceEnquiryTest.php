@@ -73,6 +73,33 @@ class MarketplaceEnquiryTest extends ApiTestCase
         return $over + ['kind' => 'offer', 'offer_amount' => 11000];
     }
 
+    private function apply(array $over = []): array
+    {
+        return $over + ['kind' => 'apply', 'experience' => '1-3 years', 'availability' => 'Immediate', 'note' => 'Experienced in front-desk coordination.'];
+    }
+
+    private function jobListing(array $over = []): CatalogListing
+    {
+        static $n = 0;
+        $n++;
+        $owner = $this->makeUser(['user'], ['name' => "Employer $n"]);
+        $jobs = CatalogCategory::where('slug', 'jobs')->firstOrFail();
+        $vendor = Vendor::create([
+            'name' => "Hiring Co $n", 'slug' => "hiring-co-$n-".uniqid(), 'category_id' => $jobs->id,
+            'city_id' => $this->domlur->city_id, 'locality_id' => $this->domlur->id, 'description' => 'Local employer', 'status' => 'verified',
+        ]);
+        $vendor->members()->attach($owner->id, ['role' => 'owner']);
+        $vendor->contact()->create(['phone' => '9822233344', 'email' => 'hr@employer.example', 'consent_at' => now()]);
+        VendorEntitlement::create(['vendor_id' => $vendor->id, 'status' => 'active', 'source' => 'test', 'starts_at' => now()->subDay(), 'ends_at' => now()->addDays(29), 'listing_limit' => 5, 'banner_limit' => 1]);
+
+        return CatalogListing::create($over + [
+            'vendor_id' => $vendor->id, 'category_id' => $jobs->id, 'city_id' => $vendor->city_id, 'locality_id' => $vendor->locality_id,
+            'title' => "Office assistant $n", 'slug' => "office-assistant-$n-".uniqid(), 'summary' => 'Front desk role',
+            'attributes' => ['job_type' => 'Full-time', 'role' => 'Office & admin', 'company_name' => 'Domlur Clinic', 'monthly_salary' => 18000],
+            'status' => 'published', 'published_at' => now()->subDay(),
+        ]);
+    }
+
     private function send(?User $user, CatalogListing $l, array $body)
     {
         $req = $user ? $this->actingAs($user) : $this;
@@ -350,6 +377,70 @@ class MarketplaceEnquiryTest extends ApiTestCase
             .$this->getJson('/api/v1/marketplace/listings')->assertOk()->getContent();
 
         foreach ([$l->vendor->name, $this->owner($l)->name, $this->owner($l)->email, '9811122233', 'private@stays.example'] as $secret) {
+            $this->assertStringNotContainsString($secret, $json);
+        }
+        foreach (['phone', 'email', 'owner', 'vendor', 'business', 'contact', 'whatsapp'] as $key) {
+            $this->assertStringNotContainsStringIgnoringCase("\"$key\"", $json, "public payload must not expose '$key'");
+        }
+    }
+
+    // ---- job applications ---------------------------------------------------
+
+    public function test_candidate_applies_for_a_job_and_employer_responds(): void
+    {
+        $job = $this->jobListing();
+        $candidate = $this->makeUser(['user'], ['name' => 'Kavya Candidate', 'email' => 'kavya@candidate.example', 'phone' => '9111122222']);
+
+        $this->send($candidate, $job, $this->apply())->assertCreated()
+            ->assertJsonPath('data.kind', 'apply')
+            ->assertJsonPath('data.status', 'new')
+            ->assertJsonPath('data.experience', '1-3 years')
+            ->assertJsonPath('data.availability', 'Immediate')
+            ->assertJsonPath('data.listing.category_slug', 'jobs');
+
+        $this->assertSame(1, Notification::where('user_id', $this->owner($job)->id)->where('title', 'New job application')->count());
+        $this->assertSame(0, MarketplaceEnquiry::where('listing_id', $job->id)->where('kind', '!=', 'apply')->count());
+
+        // Duplicate open application is blocked with 409.
+        $this->send($candidate, $job, $this->apply())->assertStatus(409)->assertJsonPath('error.code', 'enquiry_already_open');
+
+        // Employer inbox shows first name only, never email/phone, and reply notifies candidate.
+        $inbox = $this->inbox($this->owner($job), $job->vendor)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.kind', 'apply')
+            ->assertJsonPath('data.0.experience', '1-3 years')
+            ->assertJsonPath('data.0.availability', 'Immediate')
+            ->assertJsonPath('data.0.customer', ['first_name' => 'Kavya']);
+        $this->assertStringNotContainsString('kavya@candidate.example', $inbox->getContent());
+        $this->assertStringNotContainsString('9111122222', $inbox->getContent());
+
+        $enquiry = MarketplaceEnquiry::where('listing_id', $job->id)->firstOrFail();
+        $this->respond($this->owner($job), $job->vendor, $enquiry, ['status' => 'accepted', 'reply' => 'Walk in on Saturday morning'])->assertOk();
+        $this->assertDatabaseHas('notifications', ['user_id' => $candidate->id, 'title' => 'Your job application was accepted']);
+    }
+
+    public function test_job_application_validates_fields_category_and_contact_leaks(): void
+    {
+        $job = $this->jobListing();
+        $stay = $this->listing();
+        $user = $this->makeUser(['user']);
+
+        // Jobs reject visit/offer; non-jobs reject apply.
+        $this->send($user, $job, $this->visit())->assertStatus(422)->assertJsonPath('error.code', 'enquiry_kind_invalid');
+        $this->send($user, $job, $this->offer())->assertStatus(422)->assertJsonPath('error.code', 'enquiry_kind_invalid');
+        $this->send($user, $stay, $this->apply())->assertStatus(422)->assertJsonPath('error.code', 'enquiry_kind_invalid');
+
+        // Missing/invalid experience or availability rejected.
+        $this->send($user, $job, ['kind' => 'apply', 'experience' => 'Bogus', 'availability' => 'Immediate'])->assertStatus(422);
+        $this->send($user, $job, ['kind' => 'apply', 'experience' => 'Fresher'])->assertStatus(422);
+
+        // Contact leak refused even on job applications.
+        $this->send($user, $job, $this->apply(['note' => 'Call me on 9876543210']))->assertStatus(422)
+            ->assertJsonPath('error.code', 'contact_details_not_allowed');
+        $this->assertSame(0, MarketplaceEnquiry::count());
+
+        // Public job payload never leaks HR phone/email/vendor keys.
+        $json = $this->getJson("/api/v1/marketplace/listings/{$job->slug}")->assertOk()->getContent();
+        foreach ([$job->vendor->name, '9822233344', 'hr@employer.example'] as $secret) {
             $this->assertStringNotContainsString($secret, $json);
         }
         foreach (['phone', 'email', 'owner', 'vendor', 'business', 'contact', 'whatsapp'] as $key) {

@@ -56,10 +56,10 @@ class ClassifiedsShowcaseSeeder extends Seeder
                 ['Four-seater dining table', 'indiranagar', 'Solid wood top.', ['item_type' => 'Dining table', 'condition' => 'Used', 'listing_for' => 'Sale', 'price' => 9500]],
             ],
             'jobs' => [
-                ['Front office assistant', 'domlur', 'Clinic reception, 9 am to 6 pm.', ['role' => 'Office & admin', 'job_type' => 'Full-time', 'monthly_salary' => 18000, 'work_from_home' => false]],
-                ['Delivery partner, own bike', 'indiranagar', 'Flexible shifts, weekly payouts.', ['role' => 'Delivery & driver', 'job_type' => 'Part-time', 'monthly_salary' => 22000, 'work_from_home' => false]],
-                ['Junior web developer', 'domlur', 'React and PHP, hybrid work.', ['role' => 'IT & software', 'job_type' => 'Full-time', 'monthly_salary' => 35000, 'work_from_home' => true]],
-                ['Maths tutor for evening classes', 'indiranagar', 'Grades 6 to 10.', ['role' => 'Teaching', 'job_type' => 'Part-time', 'monthly_salary' => 12000, 'work_from_home' => false]],
+                ['Front office assistant', 'domlur', 'Clinic reception, 9 am to 6 pm.', ['role' => 'Office & admin', 'job_type' => 'Full-time', 'company_name' => 'Domlur Care Clinic', 'experience' => 'Fresher', 'openings' => 2, 'qualification' => '10th / 12th pass', 'work_shift' => 'Day shift', 'skills' => 'Front desk reception, appointment scheduling, Kannada & English', 'monthly_salary' => 18000, 'work_from_home' => false], "Handle patient check-in, front-desk queries, and daily appointment scheduling from 9 am to 6 pm, Monday to Saturday.\n\nFriendly communication in English and Kannada preferred. On-the-job training provided."],
+                ['Delivery partner, own bike', 'indiranagar', 'Flexible shifts, weekly payouts.', ['role' => 'Delivery & driver', 'job_type' => 'Part-time', 'company_name' => 'QuickDrop Bengaluru', 'experience' => 'Fresher', 'openings' => 5, 'qualification' => 'Any', 'work_shift' => 'Flexible hours', 'skills' => 'Valid two-wheeler licence, local Bengaluru route knowledge', 'monthly_salary' => 22000, 'work_from_home' => false], "Pick up and deliver local grocery and parcel orders within 5 km of Indiranagar and Domlur.\n\nChoose morning or evening shifts with weekly payouts and fuel allowance. Own two-wheeler and valid driving licence required."],
+                ['Junior web developer', 'domlur', 'React and PHP, hybrid work.', ['role' => 'IT & software', 'job_type' => 'Full-time', 'company_name' => 'Kaveri Web Studio', 'experience' => '1-3 yrs', 'openings' => 1, 'qualification' => 'Graduate', 'work_shift' => 'Day shift', 'skills' => 'React, TypeScript, PHP, REST APIs', 'monthly_salary' => 35000, 'work_from_home' => true], "Build responsive customer portals and API integrations alongside a small Bengaluru product team.\n\nHybrid work schedule with three days from our Domlur office and two days remote."],
+                ['Maths tutor for evening classes', 'indiranagar', 'Grades 6 to 10.', ['role' => 'Teaching', 'job_type' => 'Part-time', 'company_name' => 'Indiranagar Study Circle', 'experience' => '1-3 yrs', 'openings' => 2, 'qualification' => 'Graduate', 'work_shift' => 'Morning / Evening', 'skills' => 'CBSE & ICSE Maths, classroom teaching, doubt solving', 'monthly_salary' => 12000, 'work_from_home' => false], "Teach evening Maths batches for grades 6 to 10 from 4:30 pm to 7:30 pm.\n\nSmall batch sizes (up to 10 students) with printed worksheets provided."],
             ],
             'fashion-beauty' => [
                 ['Handloom silk saree', 'domlur', 'Worn once, with blouse piece.', ['item_type' => 'Clothing', 'for' => 'Women', 'condition' => 'Like new', 'price' => 4200]],
@@ -117,12 +117,14 @@ class ClassifiedsShowcaseSeeder extends Seeder
         $hour = 0;
         foreach ($ads as $slug => $rows) {
             $category = CatalogCategory::where('slug', $slug)->firstOrFail();
-            foreach ($rows as [$title, $area, $summary, $attrs]) {
+            foreach ($rows as $row) {
+                [$title, $area, $summary, $attrs] = $row;
+                $description = $row[4] ?? $summary.' This is fictional demo data for local development.';
                 $published = now()->subHours(++$hour);
                 CatalogListing::updateOrCreate(['slug' => 'showcase-'.str($title)->slug()], [
                     'category_id' => $category->id, 'city_id' => $city->id, 'locality_id' => $areas[$area]->id,
                     'title' => $title, 'summary' => $summary,
-                    'description' => $summary.' This is fictional demo data for local development.',
+                    'description' => $description,
                     'attributes' => AttributeValidator::clean($category, $attrs),
                     'status' => 'published', 'published_at' => $published, 'refreshed_at' => $published, 'expires_at' => null,
                 ]);

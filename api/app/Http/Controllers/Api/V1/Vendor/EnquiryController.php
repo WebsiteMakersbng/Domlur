@@ -75,9 +75,15 @@ class EnquiryController extends Controller
             'vendor_id' => $vendor->id, 'listing_id' => $enquiry->listing_id, 'status' => $enquiry->status,
         ]);
 
-        $what = $enquiry->kind === 'visit' ? 'visit request' : 'offer';
+        $what = match ($enquiry->kind) {
+            'visit' => 'visit request',
+            'offer' => 'offer',
+            'apply' => 'job application',
+            default => 'request',
+        };
         $title = "Your $what was ".$enquiry->status;
-        $message = 'The business '.$enquiry->status." your $what for “{$enquiry->listing?->title}”."
+        $actor = $enquiry->kind === 'apply' ? 'The employer ' : 'The business ';
+        $message = $actor.$enquiry->status." your $what for “{$enquiry->listing?->title}”."
             .($reply !== '' ? " Their reply: $reply" : '');
         if ($enquiry->user) {
             $this->notifications->notify($enquiry->user, 'marketplace', $title, $message);

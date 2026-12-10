@@ -190,12 +190,14 @@ function Wizard({ businesses }: { businesses: VendorSummary[] }) {
   }
 
   const errors = showErrors ? problems(d.step) : [];
-  const stepTitle = ['What are you posting?', 'Include some details', 'Set a price', 'Add photos and video', 'Where is it?', 'Your business and contact', 'Review your ad'][d.step];
+  const isJob = d.category === 'jobs';
+  const stepTitle = ['What are you posting?', 'Include some details', isJob ? 'Set monthly salary' : 'Set a price', 'Add photos and video', 'Where is it?', 'Your business and contact', 'Review your ad'][d.step];
 
   return (
     <div className="overflow-hidden rounded-2xl border border-brand-hairline bg-brand-surface shadow-sm">
       <ol className="flex gap-1 overflow-x-auto border-b border-brand-hairline bg-brand-canvas px-3 py-3 [scrollbar-width:none] sm:justify-between sm:px-5 [&::-webkit-scrollbar]:hidden" aria-label="Steps">
         {STEPS.map((name, i) => {
+          const stepLabel = isJob && i === 2 ? 'Salary' : name;
           const reachable = i <= d.step || (firstBlocked === -1 || i <= firstBlocked);
           const state = i === d.step ? 'current' : i < d.step ? 'done' : 'todo';
           return (
@@ -205,7 +207,7 @@ function Wizard({ businesses }: { businesses: VendorSummary[] }) {
                 <span className={`grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${state === 'current' ? 'bg-brand-navy text-white' : state === 'done' ? 'bg-brand-navy-soft text-brand-navy' : 'border border-brand-hairline bg-brand-surface'}`}>
                   {state === 'done' ? <Check size={15} aria-hidden /> : i + 1}
                 </span>
-                {name}
+                {stepLabel}
               </button>
             </li>
           );
@@ -265,7 +267,7 @@ function Wizard({ businesses }: { businesses: VendorSummary[] }) {
             <div>
               <label htmlFor="post-title" className="mb-2 block text-sm font-bold text-brand-ink">Ad title<span className="text-brand-danger" aria-hidden> *</span></label>
               <input id="post-title" value={d.title} maxLength={TITLE_MAX} onChange={(e) => update({ title: e.target.value })} aria-describedby="post-title-hint" aria-required className={textInput} />
-              <p id="post-title-hint" className="mt-1 flex justify-between text-xs text-brand-muted"><span>Mention the key features, e.g. BHK and area, or brand and model.</span><span>{d.title.length}/{TITLE_MAX} (min {TITLE_MIN})</span></p>
+              <p id="post-title-hint" className="mt-1 flex justify-between text-xs text-brand-muted"><span>{isJob ? 'Mention the job role and key requirement, e.g. Front office assistant for Domlur clinic.' : 'Mention the key features, e.g. BHK and area, or brand and model.'}</span><span>{d.title.length}/{TITLE_MAX} (min {TITLE_MIN})</span></p>
             </div>
             <div>
               <label htmlFor="post-summary" className="mb-2 block text-sm font-bold text-brand-ink">Short summary <span className="font-normal text-brand-muted">(optional)</span></label>
@@ -275,7 +277,7 @@ function Wizard({ businesses }: { businesses: VendorSummary[] }) {
             <div>
               <label htmlFor="post-desc" className="mb-2 block text-sm font-bold text-brand-ink">Description<span className="text-brand-danger" aria-hidden> *</span></label>
               <textarea id="post-desc" rows={5} value={d.description} maxLength={DESC_MAX} onChange={(e) => update({ description: e.target.value })} aria-required
-                placeholder="Describe what you are offering: condition, features, nearby places" className={textInput} />
+                placeholder={isJob ? 'Describe the role, daily responsibilities, required skills, and work timings' : 'Describe what you are offering: condition, features, nearby places'} className={textInput} />
               <p className="mt-1 text-right text-xs text-brand-muted">{d.description.length}/{DESC_MAX}</p>
             </div>
           </div>
@@ -332,7 +334,7 @@ function Wizard({ businesses }: { businesses: VendorSummary[] }) {
                 <div><dt className="text-xs font-semibold text-brand-muted">Phone</dt><dd className="text-brand-ink">{vendor.contact?.phone ?? 'Not added'}</dd></div>
                 <div><dt className="text-xs font-semibold text-brand-muted">Email</dt><dd className="break-all text-brand-ink">{vendor.contact?.email ?? 'Not added'}</dd></div>
               </dl>
-              <p className="mt-3 text-xs text-brand-muted">Customers see these after they unlock contact details. They never appear in the ad text.</p>
+              <p className="mt-3 text-xs text-brand-muted">{isJob ? 'Job seekers see these as your HR contact after they unlock contact details. They never appear in the ad text.' : 'Customers see these after they unlock contact details. They never appear in the ad text.'}</p>
               <Link to="/vendor/profile" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-navy hover:underline"><Pencil size={14} aria-hidden /> Edit business profile</Link>
             </div>
             {!canPublish && (
@@ -411,7 +413,7 @@ function Review({ draft, category, fields, photos, video, locality, business, on
           <p className="whitespace-pre-line text-sm text-brand-charcoal">{draft.description}</p>
         </div>
       ))}
-      {section('Price', 2, rows.some((r) => r.step === 'price') ? list(rows.filter((r) => r.step === 'price')) : <p className="text-sm text-brand-muted">No price</p>)}
+      {section(draft.category === 'jobs' ? 'Salary' : 'Price', 2, rows.some((r) => r.step === 'price') ? list(rows.filter((r) => r.step === 'price')) : <p className="text-sm text-brand-muted">{draft.category === 'jobs' ? 'No salary set' : 'No price'}</p>)}
       {section(video.kind === 'new' ? 'Photos and video' : 'Photos', 3, (
         <div className="space-y-3">
         <ul className="flex gap-2 overflow-x-auto">

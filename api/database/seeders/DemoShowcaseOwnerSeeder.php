@@ -29,7 +29,7 @@ class DemoShowcaseOwnerSeeder extends Seeder
         CatalogListing::whereNull('vendor_id')->where('slug', 'like', 'showcase-%')->with('category')->each(function (CatalogListing $l) {
             $slug = 'demo-owner-'.Str::after($l->slug, 'showcase-');
             $vendor = Vendor::firstOrCreate(['slug' => $slug], [
-                'name' => $l->title, 'category_id' => $l->category_id, 'city_id' => $l->city_id, 'locality_id' => $l->locality_id,
+                'name' => ($l->attributes['company_name'] ?? null) ?: $l->title, 'category_id' => $l->category_id, 'city_id' => $l->city_id, 'locality_id' => $l->locality_id,
                 'description' => 'Fictional demo business.', 'status' => 'verified',
                 'submitted_at' => now()->subDays(30), 'reviewed_at' => now()->subDays(29),
             ]);

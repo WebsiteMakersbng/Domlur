@@ -12,17 +12,29 @@ import type { Listing } from '@/types/models';
 const field = 'w-full rounded-lg border border-brand-hairline px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-brand-navy';
 const errorText = (err: unknown) => (err instanceof ApiException ? firstFieldError(err) ?? err.message : 'Something went wrong. Please try again.');
 
-/** Fixed advice shown on every listing, so a first-time renter knows the common scams before they pay anyone. */
-export function SafetyTips() {
+/** Fixed advice shown on every listing, tailored for jobs vs property/marketplace listings. */
+export function SafetyTips({ isJob = false }: { isJob?: boolean }) {
   return (
     <section aria-labelledby="safety-tips" className="rounded-2xl border border-brand-hairline bg-brand-surface p-5">
       <h2 id="safety-tips" className="flex items-center gap-2 font-bold text-brand-ink"><ShieldCheck size={18} aria-hidden className="text-brand-success" /> Stay safe</h2>
       <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-brand-charcoal-soft">
-        <li>Visit the property in person, ideally with a friend or family member.</li>
-        <li>Never pay a token, deposit or advance before you have seen the place and checked who owns it.</li>
-        <li>We never ask for OTPs, card numbers or UPI PINs. Do not share them with anyone.</li>
-        <li>Ask for the rental agreement in writing and check the owner’s documents.</li>
-        <li>Report a listing that looks wrong, so our team can check it.</li>
+        {isJob ? (
+          <>
+            <li>Never pay a registration fee, training deposit, or placement charge for a job or interview.</li>
+            <li>Verify the company name, role, and salary terms before sharing personal documents.</li>
+            <li>Attend first interviews at a verified office or public location, and let someone know where you are going.</li>
+            <li>We never ask for OTPs, bank details, or UPI PINs. Do not share them with anyone.</li>
+            <li>Report a job listing if it asks for money or looks misleading, so our team can check it.</li>
+          </>
+        ) : (
+          <>
+            <li>Visit the property in person, ideally with a friend or family member.</li>
+            <li>Never pay a token, deposit or advance before you have seen the place and checked who owns it.</li>
+            <li>We never ask for OTPs, card numbers or UPI PINs. Do not share them with anyone.</li>
+            <li>Ask for the rental agreement in writing and check the owner’s documents.</li>
+            <li>Report a listing that looks wrong, so our team can check it.</li>
+          </>
+        )}
       </ul>
     </section>
   );

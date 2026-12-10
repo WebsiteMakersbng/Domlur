@@ -13,5 +13,8 @@ export function AttributeValue({ attr, compact = false }: { attr: CatalogAttribu
     const label = attr.label.replace(/\s*\(₹\)\s*$/, '');
     return <>{attr.label.includes('₹') ? `${label}: ₹${text}` : text}</>;
   }
+  if (attr.type === 'number' && attr.label.includes('₹')) {
+    return <>₹{text}</>;
+  }
   return <>{text}</>;
 }

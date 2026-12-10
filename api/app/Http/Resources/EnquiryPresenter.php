@@ -19,6 +19,8 @@ class EnquiryPresenter
             'preferred_date' => $e->preferred_date?->toDateString(),
             'time_slot' => $e->time_slot,
             'offer_amount' => $e->offer_amount,
+            'experience' => $e->applicant_experience,
+            'availability' => $e->applicant_availability,
             'note' => $e->note,
             'vendor_reply' => $e->vendor_reply,
             'responded_at' => $e->responded_at?->toIso8601String(),

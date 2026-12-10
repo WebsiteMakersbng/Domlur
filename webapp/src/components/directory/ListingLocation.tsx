@@ -21,7 +21,7 @@ const CIRCLE = { color: '#0b3d91', weight: 2, fillColor: '#0b3d91', fillOpacity:
  * "Location" on a public listing. Everyone sees the area; the exact pin is a Premium detail that an active contact pass
  * sees without spending an unlock. Locked: a blurred, non-interactive map of the approximate circle with an unlock card.
  */
-export function ListingLocation({ listing, listingPath, where }: { listing: CatalogListing; listingPath: string; where: string }) {
+export function ListingLocation({ listing, listingPath, where, isJob = false }: { listing: CatalogListing; listingPath: string; where: string; isJob?: boolean }) {
   const { isAuthenticated } = useAuth();
   const qc = useQueryClient();
   const loc = listing.location ?? null;
@@ -44,11 +44,15 @@ export function ListingLocation({ listing, listingPath, where }: { listing: Cata
 
   return (
     <section aria-labelledby="loc-h" className={card}>
-      <h2 id="loc-h" className="text-xl font-extrabold text-brand-ink">Location</h2>
+      <h2 id="loc-h" className="text-xl font-extrabold text-brand-ink">{isJob ? 'Job location' : 'Location'}</h2>
       <p className="mt-3 flex items-center gap-2 font-semibold text-brand-ink"><MapPin size={18} aria-hidden /> {where}</p>
 
       {!loc ? (
-        <p className="mt-1 text-sm text-brand-muted">Only the area is shown. The business shares the exact address when you contact them.</p>
+        <p className="mt-1 text-sm text-brand-muted">
+          {isJob
+            ? 'Only the area is shown. The employer shares the exact workplace address when you apply or unlock HR contact.'
+            : 'Only the area is shown. The business shares the exact address when you contact them.'}
+        </p>
       ) : exact ? (
         <>
           <div className="mt-4 overflow-hidden rounded-2xl border border-brand-hairline" role="region" aria-label={`Map showing the exact location of ${listing.title}`}>
@@ -95,7 +99,9 @@ export function ListingLocation({ listing, listingPath, where }: { listing: Cata
           </div>
           <p className="mt-3 text-sm text-brand-muted">
             {locked ? 'A contact pass shows the exact place on the map, without using any of your contact unlocks.'
-              : 'The circle shows the approximate area. The business shares the exact address when you contact them.'}
+              : isJob
+                ? 'The circle shows the approximate workplace area. The employer shares the exact address when you apply or unlock HR contact.'
+                : 'The circle shows the approximate area. The business shares the exact address when you contact them.'}
           </p>
         </>
       )}
