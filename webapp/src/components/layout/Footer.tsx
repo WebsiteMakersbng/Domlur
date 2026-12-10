@@ -3,6 +3,7 @@ import { Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone, Yout
 import { BrandLogo } from '@/components/BrandLogo';
 
 import { MARKETPLACE_ENABLED as MARKETPLACE } from '@/lib/flags';
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_URL } from '@/lib/supportContact';
 
 // Only links that lead somewhere real. About, Privacy and Terms pages do not exist yet, so they are not listed.
 const COLUMNS: { title: string; links: { label: string; to: string }[] }[] = [
@@ -76,13 +77,13 @@ export function Footer() {
           <h3 className="text-sm font-bold text-white">Contact Us</h3>
           <ul className="mt-3 space-y-3 text-sm">
             <li>
-              <a href="tel:+917386258844" className="flex items-center gap-2 hover:text-brand-amber">
-                <Phone className="h-4 w-4 shrink-0" /> +91 73862 58844
+              <a href={SUPPORT_PHONE_URL} className="flex items-center gap-2 hover:text-brand-amber">
+                <Phone className="h-4 w-4 shrink-0" /> {SUPPORT_PHONE}
               </a>
             </li>
             <li>
-              <a href="mailto:hello@domlur.com" className="flex items-center gap-2 hover:text-brand-amber">
-                <Mail className="h-4 w-4 shrink-0" /> hello@domlur.com
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="flex items-center gap-2 hover:text-brand-amber">
+                <Mail className="h-4 w-4 shrink-0" /> {SUPPORT_EMAIL}
               </a>
             </li>
             <li className="flex items-start gap-2">

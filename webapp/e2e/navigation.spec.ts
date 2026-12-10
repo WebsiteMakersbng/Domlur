@@ -87,6 +87,32 @@ test('direct /listings renders the property browse page, including after refresh
 });
 
 for (const width of [1440, 390]) {
+  test(`header help opens contact details and returns focus when closed at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Need Help?', exact: true });
+    const help = page.getByRole('dialog', { name: 'Need help?', exact: true });
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(help).toBeVisible();
+    await expect(help.getByRole('link', { name: /Call support/ })).toHaveAttribute('href', 'tel:+917386258844');
+    await expect(help.getByRole('link', { name: /Email support/ })).toHaveAttribute('href', 'mailto:hello@domlur.com');
+    await help.getByText('How do I reset my password?', { exact: true }).click();
+    await expect(help.getByText('Forgot password?', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    await page.keyboard.press('Escape');
+    await expect(help).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await help.getByRole('button', { name: 'Close help' }).click();
+    await expect(help).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page).toHaveURL('/');
+  });
+}
+
+for (const width of [1440, 390]) {
   test(`All Listings links and browser history at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');

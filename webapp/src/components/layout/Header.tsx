@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   BedDouble, Bell, Briefcase, Building2, Car, ChevronDown, ChevronRight, Dumbbell, Heart, House, LayoutGrid, MapPin,
-  MessageCircle, PawPrint, Phone, Plus, Scissors, Search, Shirt, ShoppingCart, Smartphone, Sofa, Sprout, Stethoscope,
+  MessageCircle, PawPrint, Plus, Scissors, Search, Shirt, ShoppingCart, Smartphone, Sofa, Sprout, Stethoscope,
   Store, UserRound, Utensils, Wrench, X, type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
@@ -12,6 +12,7 @@ import { ROLES } from '@/types/models';
 import { MARKETPLACE_ENABLED } from '@/lib/flags';
 import { SelectMenu } from '@/components/ui/SelectMenu';
 import { CategoryMegaMenu } from '@/components/layout/CategoryMegaMenu';
+import { HeaderHelp } from '@/components/layout/HeaderHelp';
 import { MEGA_MENUS } from '@/lib/megaMenus';
 import { useQueryClient } from '@tanstack/react-query';
 import { marketplaceApi } from '@/api/marketplace';
@@ -52,7 +53,6 @@ const MORE: Category[] = MARKETPLACE_ENABLED ? [
   { label: 'Salons & Spas', to: dir('salons-spas'), icon: Scissors, tint: 'text-pink-700', photo: pic('salons-spas') },
 ] : [];
 const AREAS = ['Bengaluru', 'Domlur', 'Indiranagar'];
-const HELP_PHONE = '+91 73862 58844';
 
 function dashboardLinkFor(hasRole: (...r: string[]) => boolean): MenuLink | null {
   if (hasRole(ROLES.SUPER_ADMIN, ROLES.MODERATOR)) return { to: '/admin/pm-applications', label: 'Admin' };
@@ -267,9 +267,7 @@ export function Header() {
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 text-xs font-medium sm:px-6 sm:text-sm lg:px-8">
             <span className="inline-flex items-center gap-1.5"><MapPin size={15} aria-hidden /> Bengaluru, Karnataka</span>
             <div className="flex items-center gap-4">
-              <a href={`tel:${HELP_PHONE.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:underline">
-                <Phone size={14} aria-hidden /> Need Help?<span className="hidden sm:inline"> Call {HELP_PHONE}</span>
-              </a>
+              <HeaderHelp />
               <Link to="/become-pm" className="hidden border-l border-white/30 pl-4 hover:underline md:inline">List Your Property</Link>
             </div>
           </div>
