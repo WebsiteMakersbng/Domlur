@@ -5,7 +5,7 @@
 
 export type AboutPhoto = {
   src: string; alt: string; caption: string;
-  /** Shown under the photo; CC BY-SA licences require the author, licence and a link. See public/about/credits.json. */
+  /** Shown under the photo; CC BY-SA licences require the author, licence and a link. See public/about-photos/credits.json. */
   credit: { artist: string; license: string; licenseUrl: string; page: string };
 };
 
@@ -26,28 +26,28 @@ export type AboutSection = { slug: string; tab: string; title: string; blocks: A
 const CC0 = { license: 'CC0', licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/' };
 
 export const ABOUT_HERO: AboutPhoto = {
-  src: '/about/domlur-flyover.webp',
+  src: '/about-photos/domlur-flyover.webp',
   alt: '',
   caption: 'View from the Domlur Flyover',
   credit: { artist: 'Veera.sj', ...CC0, page: 'https://commons.wikimedia.org/wiki/File:Domlur_Bridge_Panorama.JPG' },
 };
 
 export const ROAD_PHOTO: AboutPhoto = {
-  src: '/about/old-airport-road-signs.webp',
+  src: '/about-photos/old-airport-road-signs.webp',
   alt: 'Overhead road sign in Domlur pointing to MG Road, Whitefield and Indiranagar, above an auto-rickshaw and traffic',
   caption: 'Road signs near the Domlur Flyover',
   credit: { artist: 'Adarshkrishna22290', ...CC0, page: 'https://commons.wikimedia.org/wiki/File:Domlur_flyover.jpg' },
 };
 
 export const TTMC_PHOTO: AboutPhoto = {
-  src: '/about/domlur-ttmc.webp',
+  src: '/about-photos/domlur-ttmc.webp',
   alt: 'The blue glass Domlur TTMC building with bus bays between yellow pillars at street level',
   caption: 'Domlur TTMC',
   credit: { artist: 'Praveen Grao', license: 'CC BY-SA 3.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/', page: 'https://commons.wikimedia.org/wiki/File:Domlur_BusDepot.JPG' },
 };
 
 export const SHOPPING_PHOTO: AboutPhoto = {
-  src: '/about/100-feet-road.webp',
+  src: '/about-photos/100-feet-road.webp',
   alt: 'Lit shopfronts and parked cars on 100 Feet Road, Indiranagar, at night',
   caption: '100 Feet Road, Indiranagar, at night',
   credit: { artist: 'Indiranagar Seller', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', page: 'https://commons.wikimedia.org/wiki/File:Indiranagar_Shopping_Hundred_Feet_Road,_Indiranagar_Bangalore_by_night.JPG' },

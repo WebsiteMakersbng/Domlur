@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const TABS: [tab: string, path: string, heading: RegExp][] = [
   ['Overview', '/about', /A Historic Neighbourhood/],
@@ -60,4 +61,12 @@ test('About Domlur is linked from the header, the footer and the phone Categorie
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Categories' }).click();
   await page.getByRole('dialog', { name: 'All categories' }).getByRole('link', { name: 'About Domlur' }).click();
   await expect(page).toHaveURL(/\/about$/);
+});
+
+// The live web server opens a real folder before it tries the app, so a public folder named like a page answers 403 there.
+test('no public folder has the same name as a page', () => {
+  const pages = [...readFileSync('src/App.tsx', 'utf8').matchAll(/<Route path="([^/":*]+)/g)].map((m) => m[1]);
+  expect(pages).toContain('about');
+  const folders = readdirSync('public', { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name);
+  expect(folders.filter((f) => pages.includes(f))).toEqual([]);
 });
