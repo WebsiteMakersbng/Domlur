@@ -13,6 +13,6 @@ export function BrandMark({ className = 'h-11 w-auto', inverted = false }: { cla
 export function BrandLogo({ inverted = false, compact = false }: { inverted?: boolean; compact?: boolean }) {
   return (
     <img src={inverted ? logoInverse : logo} alt="Domlur.com, Your Local Business Growth Partner" width={compact ? 193 : 242} height={compact ? 64 : 80}
-      className={`w-auto max-w-none ${compact ? 'h-16' : 'h-12 sm:h-20 max-[379px]:h-10'}`} />
+      className={`w-auto max-w-none ${compact ? 'h-16' : 'h-12 sm:h-16 max-[379px]:h-10'}`} />
   );
 }

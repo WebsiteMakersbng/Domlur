@@ -49,6 +49,15 @@ test.describe('home Featured Listings', () => {
     await expect(page.getByRole('heading', { name: rows[0].title, level: 1 })).toBeVisible();
   });
 
+  test('names line up across the row, with or without a price', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    const names = section(page, 'Featured Listings').locator('li').getByRole('heading', { level: 3 });
+    await expect(names.first()).toBeVisible();
+    const tops = await names.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
+    expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+  });
+
   test('saving from the home page survives a reload and can be undone', async ({ page, request }) => {
     const [first] = await featuredFromApi(request);
     const noun = first.category.slug === 'pg-rentals' ? 'property' : 'listing';

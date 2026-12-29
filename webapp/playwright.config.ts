@@ -17,6 +17,8 @@ export default defineConfig({
     // CI installs Playwright's Chromium; locally the system Chrome is used.
     channel: process.env.CI ? undefined : 'chrome',
     trace: 'retain-on-failure',
+    // The OTP provider's script is not needed by any test; blocking it keeps an outage there from failing the run.
+    launchOptions: { args: ['--host-resolver-rules=MAP verify.msg91.com 127.0.0.1:9'] },
   },
   webServer: [
     { command: 'bash e2e/start-api.sh', url: 'http://127.0.0.1:8000/api/v1/marketplace/billing/plans', reuseExistingServer: false, timeout: 120_000, stdout: 'ignore', stderr: 'ignore' },

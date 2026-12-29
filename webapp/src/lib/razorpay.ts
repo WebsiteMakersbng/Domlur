@@ -44,7 +44,7 @@ export async function payWithRazorpay(
     order_id: order.order_id,
     amount: order.amount,
     currency: order.currency,
-    name: 'RentHub360',
+    name: 'Domlur.com',
     description: 'Rent payment',
     prefill: { name: tenantName },
     theme: { color: '#F5A623' },

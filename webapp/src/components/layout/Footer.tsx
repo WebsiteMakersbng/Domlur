@@ -5,11 +5,12 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { MARKETPLACE_ENABLED as MARKETPLACE } from '@/lib/flags';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_URL } from '@/lib/supportContact';
 
-// Only links that lead somewhere real. About, Privacy and Terms pages do not exist yet, so they are not listed.
+// Only links that lead somewhere real. Privacy and Terms pages do not exist yet, so they are not listed.
 const COLUMNS: { title: string; links: { label: string; to: string }[] }[] = [
   {
     title: 'Explore',
     links: [
+      { label: 'About Domlur', to: '/about' },
       { label: 'Listings', to: '/browse' },
       { label: 'Real Estate', to: MARKETPLACE ? '/directory/real-estate' : '/browse' },
       { label: 'Local Updates', to: '/#local-updates' },
@@ -42,7 +43,7 @@ export function Footer() {
 
   return (
     // Not shown on phones (below 768 px): the bottom tab bar is the navigation there.
-    <footer className="mt-16 hidden bg-brand-navy-dark text-white/80 md:block">
+    <footer className="mt-16 hidden border-t-4 border-brand-amber-bright bg-brand-navy-dark text-white/80 md:block">
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-12 md:grid-cols-3 lg:grid-cols-5">
         <div className="col-span-2 md:col-span-1">
           <BrandLogo inverted compact />
@@ -64,7 +65,7 @@ export function Footer() {
             <ul className="mt-3 space-y-2 text-sm">
               {col.links.map((l) => (
                 <li key={l.label}>
-                  <Link to={l.to} className="hover:text-brand-amber">
+                  <Link to={l.to} className="inline-block transition duration-200 hover:translate-x-1 hover:text-white hover:underline">
                     {l.label}
                   </Link>
                 </li>
@@ -77,12 +78,12 @@ export function Footer() {
           <h3 className="text-sm font-bold text-white">Contact Us</h3>
           <ul className="mt-3 space-y-3 text-sm">
             <li>
-              <a href={SUPPORT_PHONE_URL} className="flex items-center gap-2 hover:text-brand-amber">
+              <a href={SUPPORT_PHONE_URL} className="flex items-center gap-2 transition-colors hover:text-white hover:underline">
                 <Phone className="h-4 w-4 shrink-0" /> {SUPPORT_PHONE}
               </a>
             </li>
             <li>
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="flex items-center gap-2 hover:text-brand-amber">
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="flex items-center gap-2 transition-colors hover:text-white hover:underline">
                 <Mail className="h-4 w-4 shrink-0" /> {SUPPORT_EMAIL}
               </a>
             </li>
@@ -97,7 +98,7 @@ export function Footer() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-white/60 sm:flex-row">
           <span>&copy; {year} Domlur.com. All Rights Reserved.</span>
           <span>
-            Made with <span className="text-brand-amber">♥</span> for Domlur
+            Made with <span className="text-brand-amber-bright">♥</span> for Domlur
           </span>
         </div>
       </div>

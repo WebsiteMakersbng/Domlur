@@ -71,7 +71,7 @@ for (const signedIn of [false, true]) {
     }
     await page.getByPlaceholder('Message (optional)', { exact: true }).fill(`Fictional enquiry ${signedIn}`);
     await page.getByRole('button', { name: 'Send interest' }).click();
-    await expect(page.getByText(signedIn ? 'Thanks — the owner will message you here on FlatXHub.' : 'Thanks — the owner will be in touch.', { exact: true })).toBeVisible();
+    await expect(page.getByText(signedIn ? 'Thanks — the owner will message you here on Domlur.com.' : 'Thanks — the owner will be in touch.', { exact: true })).toBeVisible();
     const leads = await request.get(`${API}/leads`, { headers: { Authorization: `Bearer ${tokens()['property_manager@functional.test']}` } });
     expect(leads.ok(), await leads.text()).toBeTruthy();
     expect(await leads.text()).toContain(`Fictional enquiry ${signedIn}`);
