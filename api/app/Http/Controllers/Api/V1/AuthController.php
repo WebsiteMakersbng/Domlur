@@ -100,7 +100,7 @@ class AuthController extends Controller
             'token' => $token,
             'is_new_user' => $isNew,
             'user' => $this->userPayload($user),
-        ], message: $isNew ? 'Welcome to FlatXHub!' : 'Welcome back!');
+        ], message: $isNew ? 'Welcome to Domlur.com!' : 'Welcome back!');
     }
 
     /**
@@ -242,7 +242,7 @@ class AuthController extends Controller
             'token' => $token,
             'is_new_user' => true,
             'user' => $this->userPayload($user),
-        ], message: 'Welcome to FlatXHub!');
+        ], message: 'Welcome to Domlur.com!');
     }
 
     public function logout(Request $request)

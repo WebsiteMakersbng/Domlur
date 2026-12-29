@@ -59,7 +59,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await action();
       _refreshAfterAuth();
       if (!mounted) return;
-      showSnack(context, 'Welcome to FlatXHub!');
+      showSnack(context, 'Welcome to Domlur.com!');
       context.canPop() ? context.pop() : context.go('/');
     } on ApiException catch (e) {
       if (e.code == 'cancelled') {
@@ -115,7 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _refreshAfterAuth();
       if (!mounted) return;
       final name = result.user!.name;
-      showSnack(context, name.isEmpty ? 'Welcome to FlatXHub!' : 'Welcome, $name!');
+      showSnack(context, name.isEmpty ? 'Welcome to Domlur.com!' : 'Welcome, $name!');
       context.canPop() ? context.pop() : context.go('/');
     } on ApiException catch (e) {
       setState(() => _error = e.message);
@@ -139,7 +139,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .completePhoneSignup(verifiedToken: _pendingVerifiedToken!, name: _nameCtrl.text.trim());
       _refreshAfterAuth();
       if (!mounted) return;
-      showSnack(context, 'Welcome to FlatXHub!');
+      showSnack(context, 'Welcome to Domlur.com!');
       context.canPop() ? context.pop() : context.go('/');
     } on ApiException catch (e) {
       setState(() => _error = e.message);

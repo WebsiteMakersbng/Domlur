@@ -97,7 +97,7 @@ class LeadController extends Controller
             'status' => 'new',
         ]);
 
-        $message = $user ? 'Thanks — the owner will message you here on FlatXHub.' : 'Thanks — the owner will be in touch.';
+        $message = $user ? 'Thanks — the owner will message you here on Domlur.com.' : 'Thanks — the owner will be in touch.';
 
         return ApiResponse::ok(['id' => $lead->id], message: $message, status: 201);
     }

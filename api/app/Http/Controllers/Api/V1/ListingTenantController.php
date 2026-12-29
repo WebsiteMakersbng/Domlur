@@ -40,7 +40,7 @@ class ListingTenantController extends Controller
 
         $user = User::firstOrCreate(
             ['phone' => $phone],
-            ['name' => $data['name'], 'status' => 'active', 'email' => Str::slug($data['name']).'-'.$phone.'@pending.flatxhub.test']
+            ['name' => $data['name'], 'status' => 'active', 'email' => Str::slug($data['name']).'-'.$phone.'@pending.domlur.test']
         );
 
         if ($user->wasRecentlyCreated) {

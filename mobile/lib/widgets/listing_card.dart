@@ -457,7 +457,7 @@ class _PosterRow extends StatelessWidget {
         const SizedBox(width: 8),
         Flexible(
           child: Text(
-            p.name?.isNotEmpty == true ? p.name! : (p.maskedName ?? 'FlatXHub owner'),
+            p.name?.isNotEmpty == true ? p.name! : (p.maskedName ?? 'Domlur.com owner'),
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Brand.charcoalSoft),
             overflow: TextOverflow.ellipsis,
           ),

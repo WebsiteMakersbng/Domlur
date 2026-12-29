@@ -67,7 +67,7 @@ class _BecomePmScreenState extends ConsumerState<BecomePmScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'List your properties on FlatXHub',
+                          'List your properties on Domlur.com',
                           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Brand.ink),
                         ),
                         const SizedBox(height: 8),

@@ -96,7 +96,7 @@ class ReviewController extends Controller
         return [
             'id' => $r->id,
             'review_type' => $r->review_type,
-            'author_name' => $r->author->name ?? 'FlatXHub user',
+            'author_name' => $r->author->name ?? 'Domlur.com user',
             'overall_rating' => $r->overall_rating,
             'dimensions' => $r->dimensions,
             'body' => $r->body,

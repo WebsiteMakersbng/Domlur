@@ -11,7 +11,7 @@ Status key: **PASS** verified with evidence · **PARTIAL** verified in part, gap
 |---|---|---|---|---|
 | 1.1 | Production defaults: marketplace, simulator, live checkout all off | Engineering | PASS | `config/marketplace.php` defaults; `MarketplaceOpsTest` (production preflight passes only with all off, fails if any is on) |
 | 1.2 | Simulator can never run in production | Engineering | PASS | `MarketplaceOpsTest::test_simulator_works_in_staging_but_is_404_in_a_production_environment…` |
-| 1.3 | Isolated staging host with demo data and test payments | Ops | BLOCKED | No staging host or pipeline exists for FlatXHub. Repo side is ready: `05-staging-release.md`, env templates, `MarketplaceStagingSeeder`, `marketplace:preflight staging`. Needs a host, DB, mail sink and DNS. |
+| 1.3 | Isolated staging host with demo data and test payments | Ops | BLOCKED | No staging host or pipeline exists for Domlur.com. Repo side is ready: `05-staging-release.md`, env templates, `MarketplaceStagingSeeder`, `marketplace:preflight staging`. Needs a host, DB, mail sink and DNS. |
 | 1.3a | Staging preflight passes on the real staging host | Ops | OPEN | Run `php artisan marketplace:preflight staging` there and attach output. |
 | 1.4 | Live payment gateway integrated and reviewed | Engineering + Finance | BLOCKED | None exists (`live_checkout` only returns 503). `marketplace:preflight production --launch` fails by design until this is done. |
 

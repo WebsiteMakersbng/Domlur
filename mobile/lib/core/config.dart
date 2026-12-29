@@ -15,8 +15,8 @@ class AppConfig {
     defaultValue: 'https://darkturquoise-anteater-393129.hostingersite.com/api/v1',
   );
 
-  static const appName = 'RentHub360';
-  static const tagline = 'Reaching the Right Tenants';
+  static const appName = 'Domlur.com';
+  static const tagline = 'Your Local Business Growth Partner';
 
   // MSG91 OTP widget — client-embeddable by design (same trust model as
   // Firebase's web config), not a secret. Replaces Firebase's phone auth,
@@ -36,7 +36,7 @@ class AppConfig {
   static String listingShareUrl(int id) => '$webBase/listings/$id';
 
   static const logo = 'assets/branding/app_icon.png';
-  static const wordmark = 'assets/branding/renthub360.png';
+  static const wordmark = 'assets/branding/domlur.png';
   static const iconMark = 'assets/branding/app_icon.png';
 
   static const pageSize = 20;

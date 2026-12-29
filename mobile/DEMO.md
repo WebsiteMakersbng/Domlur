@@ -1,4 +1,4 @@
-# FlatXHub — demo runbook
+# Domlur.com — demo runbook
 
 Everything needed to get the app running in front of a client.
 
@@ -101,7 +101,7 @@ Still needs the cable, but it survives Wi-Fi problems entirely.
 Run **once** in an **Administrator** PowerShell:
 
 ```bash
-New-NetFirewallRule -DisplayName "FlatXHub Apache 80" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private,Public
+New-NetFirewallRule -DisplayName "Domlur.com Apache 80" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private,Public
 ```
 
 Then `run.bat wifi`. Note the laptop's IP **changes on a different network** — at the client's
@@ -196,7 +196,7 @@ C:\Users\Sandy\Desktop\flatx\             Repo root
     lib\providers\        riverpod state
     lib\screens\          home, detail, login, favorites, matches, post, profile
     lib\widgets\          listing_card, filter_sheet, common
-    assets\branding\      FlatXHub logo + wordmark
+    assets\branding\      Domlur.com logo + wordmark
   tools\launch.ps1        shared launcher logic (used by mobile\run.bat)
 ```
 

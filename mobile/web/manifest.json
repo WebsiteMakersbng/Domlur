@@ -1,11 +1,11 @@
 {
-    "name": "flatx",
-    "short_name": "flatx",
+    "name": "Domlur.com",
+    "short_name": "Domlur",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "Your Local Business Growth Partner",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

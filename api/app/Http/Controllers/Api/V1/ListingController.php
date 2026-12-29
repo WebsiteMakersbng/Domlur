@@ -422,7 +422,7 @@ class ListingController extends Controller
             if ($used >= $allowed) {
                 return ApiResponse::error(
                     'quota_exceeded',
-                    "You've used all {$allowed} free contacts. Upgrade to FlatXHub Pro for more.",
+                    "You've used all {$allowed} free contacts. Upgrade to Domlur.com Pro for more.",
                     402,
                     ['quota' => ['used' => $used, 'allowed' => $allowed]]
                 );

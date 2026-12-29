@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// FlatXHub brand, taken straight from the logo:
+/// Domlur.com brand, taken straight from the logo:
 /// amber accent on charcoal, white ground.
 class Brand {
   const Brand._();

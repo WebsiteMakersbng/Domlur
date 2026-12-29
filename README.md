@@ -1,4 +1,4 @@
-# FlatXHub
+# Domlur.com
 
 Find flats, rooms and flatmates without a broker fee.
 
