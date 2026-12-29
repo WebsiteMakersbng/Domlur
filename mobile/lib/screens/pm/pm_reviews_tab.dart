@@ -63,7 +63,7 @@ class _PmReviewsTabState extends ConsumerState<PmReviewsTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${r.reviewType.replaceAll('_', ' ')} — ${r.listingTitle ?? r.revieweeName ?? 'FlatXHub'}',
+                                '${r.reviewType.replaceAll('_', ' ')} — ${r.listingTitle ?? r.revieweeName ?? 'Domlur.com'}',
                                 style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 2),

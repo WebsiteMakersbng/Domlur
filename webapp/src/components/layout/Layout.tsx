@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
 import { PhoneRequiredGate } from './PhoneRequiredGate';
@@ -7,7 +7,8 @@ import { useAuth } from '@/auth/AuthContext';
 
 export function Layout() {
   const { user } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+  const navigation = useNavigationType();
   const lastPath = useRef(pathname);
 
   // Client-side navigation does not move keyboard focus by itself: it would be left on a removed
@@ -19,6 +20,21 @@ export function Layout() {
     lastPath.current = pathname;
     document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [pathname]);
+
+  // A new page opens at its top, and /#section links go to their section. Back and Forward (POP) keep the browser's own
+  // position. The About Domlur tabs are one page with several addresses and look after their own position.
+  const scrolledFor = useRef(pathname);
+  useEffect(() => {
+    const from = scrolledFor.current;
+    scrolledFor.current = pathname;
+    if (hash) {
+      document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+      return;
+    }
+    if (navigation === 'POP' || from === pathname) return;
+    if (from.startsWith('/about') && pathname.startsWith('/about')) return;
+    window.scrollTo(0, 0);
+  }, [pathname, hash, navigation]);
 
   return (
     <div className="flex min-h-screen flex-col bg-brand-canvas pb-16 lg:pb-0">

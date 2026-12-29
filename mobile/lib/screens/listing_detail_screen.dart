@@ -116,7 +116,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     try {
       final conversation = await ref.read(messagesApiProvider).start(listing.poster.id!, body.trim());
       if (!mounted) return;
-      showSnack(context, 'Message sent — the owner will reply here on FlatXHub.');
+      showSnack(context, 'Message sent — the owner will reply here on Domlur.com.');
       context.push('/messages/${conversation.id}');
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message, error: true);
@@ -386,7 +386,7 @@ class _ExpressInterestSheetState extends ConsumerState<_ExpressInterestSheet> {
       Navigator.pop(context);
       showSnack(
         context,
-        signedIn ? "Thanks — the owner will message you here on FlatXHub." : 'Thanks — the owner will be in touch.',
+        signedIn ? "Thanks — the owner will message you here on Domlur.com." : 'Thanks — the owner will be in touch.',
       );
     } on ApiException catch (e) {
       setState(() => _error = e.message);
@@ -408,7 +408,7 @@ class _ExpressInterestSheetState extends ConsumerState<_ExpressInterestSheet> {
           const SizedBox(height: 4),
           Text(
             signedIn
-                ? "We'll notify the owner — they can message you right here on FlatXHub."
+                ? "We'll notify the owner — they can message you right here on Domlur.com."
                 : 'The owner will be in touch on the number you provide.',
             style: const TextStyle(fontSize: 13, color: Brand.muted),
           ),
@@ -850,7 +850,7 @@ class _PosterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = listing.poster;
-    final displayName = p.name?.isNotEmpty == true ? p.name! : (p.maskedName ?? 'FlatXHub owner');
+    final displayName = p.name?.isNotEmpty == true ? p.name! : (p.maskedName ?? 'Domlur.com owner');
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(

@@ -47,7 +47,7 @@ class PasswordAuthController extends Controller
             'token' => $token,
             'is_new_user' => true,
             'user' => AuthController::userPayload($user),
-        ], message: 'Welcome to FlatXHub!', status: 201);
+        ], message: 'Welcome to Domlur.com!', status: 201);
     }
 
     public function login(Request $request)

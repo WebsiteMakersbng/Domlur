@@ -141,7 +141,7 @@ export function ListingDetail() {
       // A guest has no inbox, so the owner follows up by phone; a signed-in user is messaged in-app.
       setNotice(
         isAuthenticated
-          ? 'Thanks — the owner will message you here on FlatXHub.'
+          ? 'Thanks — the owner will message you here on Domlur.com.'
           : 'Thanks — the owner will be in touch.',
       );
       setLeadForm({ name: '', phone: '', message: '' });

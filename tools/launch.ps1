@@ -1,5 +1,5 @@
 <#
-    FlatXHub launcher
+    Domlur.com launcher
     -----------------
     One command that gets the app running on whatever Android device is
     attached, on any machine.
@@ -65,7 +65,7 @@ function Die ($m, [string[]]$hints) {
 function Banner {
     Write-Host ''
     Write-Host '  ==================================================' -ForegroundColor DarkGray
-    Write-Host '   FlatXHub' -ForegroundColor Yellow -NoNewline
+    Write-Host '   Domlur.com' -ForegroundColor Yellow -NoNewline
     Write-Host '  -  Reaching the Right Tenants' -ForegroundColor DarkGray
     Write-Host '  ==================================================' -ForegroundColor DarkGray
 }
@@ -245,7 +245,7 @@ function Connect-Wifi ($adb, $serial) {
             Write-Host '      Windows Firewall is blocking inbound port 80.' -ForegroundColor Yellow
             Write-Host '      Run this ONCE in an Administrator PowerShell, then retry:' -ForegroundColor Yellow
             Write-Host ''
-            Write-Host '        New-NetFirewallRule -DisplayName "FlatXHub Apache 80" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private,Public' -ForegroundColor White
+            Write-Host '        New-NetFirewallRule -DisplayName "Domlur.com Apache 80" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private,Public' -ForegroundColor White
             Write-Host ''
         }
         Write-Host '      Also confirm the phone is on the SAME Wi-Fi as this PC.' -ForegroundColor Yellow
@@ -374,13 +374,13 @@ if (-not $apiBase) {
         '  > turn ON "USB tethering", then run this script again.',
         '',
         'Or open port 80 for Wi-Fi mode, in an Administrator PowerShell:',
-        '  New-NetFirewallRule -DisplayName "FlatXHub Apache 80" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private,Public'
+        '  New-NetFirewallRule -DisplayName "Domlur.com Apache 80" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow -Profile Private,Public'
     )
 }
 Good "Connected via $usedTransport  ->  $apiBase"
 
 # ---- 5. launch
-Step '5/5' 'Launching FlatXHub'
+Step '5/5' 'Launching Domlur.com'
 if ($SkipLaunch) {
     Good 'Preflight passed. Skipping launch as requested.'
     Write-Host "`n       flutter run -d $($chosen.Serial) --dart-define=API_BASE=$apiBase`n"
@@ -393,7 +393,7 @@ if ($Connect) {
     $pkg = 'com.example.flatx'
     $installed = Invoke-Adb $adb -s $chosen.Serial shell pm list packages $pkg
     if ($installed -notmatch [regex]::Escape($pkg)) {
-        Die 'FlatXHub is not installed on this device yet.' @(
+        Die 'Domlur.com is not installed on this device yet.' @(
             'Run a full build first:   run.bat',
             'That installs the app; afterwards "run.bat connect" reopens it instantly.'
         )

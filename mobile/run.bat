@@ -1,6 +1,6 @@
 @echo off
 REM ===================================================================
-REM  FlatXHub - one-click setup and run
+REM  Domlur.com - one-click setup and run
 REM
 REM    run.bat              build and run (auto-detects everything)
 REM    run.bat connect      reopen the INSTALLED app - seconds, no rebuild

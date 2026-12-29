@@ -49,7 +49,7 @@ class DatabaseSeeder extends Seeder
 
     public function run(): void
     {
-        $this->command?->info('Seeding FlatXHub (rentxhub)...');
+        $this->command?->info('Seeding Domlur.com...');
         $this->roleIds = Role::pluck('id', 'slug')->all();
 
         $city = City::create(['name' => 'Bengaluru', 'slug' => 'bengaluru', 'is_active' => true]);
@@ -223,13 +223,13 @@ class DatabaseSeeder extends Seeder
         $admin = User::create([
             'name' => 'Ram Admin',
             'phone' => '9990000001',
-            'email' => env('SEED_ADMIN_EMAIL', 'admin@flatxhub.test'),
+            'email' => env('SEED_ADMIN_EMAIL', 'admin@domlur.test'),
             'password' => env('SEED_ADMIN_PASSWORD', 'Admin@123'),
             'status' => 'active',
         ]);
         $this->attachRoles($admin, [Role::SUPER_ADMIN]);
 
-        $mod = User::create(['name' => 'Priya Moderation', 'phone' => '9990000002', 'email' => 'mod@flatxhub.test', 'status' => 'active']);
+        $mod = User::create(['name' => 'Priya Moderation', 'phone' => '9990000002', 'email' => 'mod@domlur.test', 'status' => 'active']);
         $this->attachRoles($mod, [Role::MODERATOR]);
     }
 
@@ -478,7 +478,7 @@ class DatabaseSeeder extends Seeder
     private function seedAuditLogs(array $pmIds): void
     {
         $audit = new AuditLogger;
-        $admin = User::where('email', env('SEED_ADMIN_EMAIL', 'admin@flatxhub.test'))->first();
+        $admin = User::where('email', env('SEED_ADMIN_EMAIL', 'admin@domlur.test'))->first();
         $listing = Listing::first();
 
         if ($admin && $listing) {
@@ -550,7 +550,7 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        Notification::create(['user_id' => null, 'title' => 'Welcome to FlatXHub', 'message' => 'Browse verified listings with zero brokerage.', 'type' => 'system']);
+        Notification::create(['user_id' => null, 'title' => 'Welcome to Domlur.com', 'message' => 'Browse verified listings with zero brokerage.', 'type' => 'system']);
 
         Coupon::create(['code' => 'FLATX50', 'type' => 'percentage', 'value' => 50, 'expires_at' => now()->addMonths(6), 'status' => 'active']);
         Coupon::create(['code' => 'PROFREE', 'type' => 'percentage', 'value' => 100, 'expires_at' => now()->addMonths(6), 'status' => 'active']);

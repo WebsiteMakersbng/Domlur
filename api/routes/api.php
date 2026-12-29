@@ -60,7 +60,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/ping', fn () => ApiResponse::ok([
-        'service' => 'FlatXHub API',
+        'service' => 'Domlur.com API',
         'status' => 'up',
         'php' => PHP_VERSION,
     ]));

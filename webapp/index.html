@@ -30,7 +30,8 @@
         failure: function (error) {},
       };
     </script>
-    <script type="text/javascript" onload="initSendOTP(configuration)" src="https://verify.msg91.com/otp-provider.js"></script>
+    <!-- async: without it the whole page stays blank until MSG91 answers. -->
+    <script async type="text/javascript" onload="initSendOTP(configuration)" src="https://verify.msg91.com/otp-provider.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

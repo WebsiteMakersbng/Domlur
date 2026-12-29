@@ -251,7 +251,7 @@ class _PostListingScreenState extends ConsumerState<PostListingScreen> {
         body: EmptyState(
           icon: Icons.add_home_outlined,
           title: 'Sign in to post',
-          message: 'Listing your place on FlatXHub is completely free.',
+          message: 'Listing your place on Domlur.com is completely free.',
           actionLabel: 'Sign in',
           onAction: () => context.push('/login'),
         ),

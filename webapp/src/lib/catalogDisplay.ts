@@ -94,4 +94,12 @@ export function readSaved(): string[] {
 export function writeSaved(slugs: string[]) {
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(slugs)); }
   catch { /* Storage blocked: saving still works for this visit. */ }
+  window.dispatchEvent(new Event(SAVED_EVENT));
+}
+const SAVED_EVENT = 'domlur:saved';
+/** Calls back when the saved list changes, in this tab or another one. Returns the unsubscribe function. */
+export function onSavedChange(callback: () => void): () => void {
+  window.addEventListener(SAVED_EVENT, callback);
+  window.addEventListener('storage', callback);
+  return () => { window.removeEventListener(SAVED_EVENT, callback); window.removeEventListener('storage', callback); };
 }

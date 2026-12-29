@@ -26,7 +26,7 @@ employee works on  dev/<project>   --push-->  auto-deploys THAT project to test.
 | RentHub360 PHP site | `property-portal/rentx` | `dev/renthub360` | emp1 | test.renthub360.in |
 | PG360 (Prisma/MySQL) | `property-portal/pg360` | `dev/pg360` | emp2 | https://pg-test.renthub360.in/pg-manager (own stack, see `docs/TEST-SITES-PLAN.md`) |
 | MyHomeEntry | `property-portal/myhomeentry/myhomeentry` | `dev/myhomeentry` | emp3 | https://myhome-test.renthub360.in/flat-manager (own stack, see `docs/TEST-SITES-PLAN.md`) |
-| FlatXHub web + API | `webapp/`, `api/` | `dev/flatxhub` | emp4 | TBD |
+| Domlur.com web + API | `webapp/`, `api/` | `dev/flatxhub` | emp4 | TBD |
 | 5th project | TBD | `dev/<name>` | emp5 | TBD |
 
 When the list is final, edit the project map in `.github/workflows/deploy-test.yml` and `tools/deploy-live.ps1`, plus `.github/CODEOWNERS`.

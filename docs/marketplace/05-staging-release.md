@@ -1,6 +1,6 @@
 # Slice 5 — Isolated staging release
 
-Status: **prepared in the repo, not deployed.** There is no staging host or pipeline for FlatXHub/Domlur yet (`docs/GIT-SETUP.md` lists the
+Status: **prepared in the repo, not deployed.** There is no staging host or pipeline for Domlur.com yet (`docs/GIT-SETUP.md` lists the
 test target as "TBD"), and production deploy scripts are environment-specific and not in the repo. Everything below was exercised locally
 on SQLite and in the browser tests; see `06-launch-checklist.md` for what that does and does not prove.
 

@@ -1,5 +1,6 @@
 // Renders the fictional demo ad banners (3 per placement) used by api/database/seeders/BannerShowcaseSeeder.php.
 // Run from webapp/:  node scripts/make-demo-banners.mjs
+// Only the home page ones:  node scripts/make-demo-banners.mjs home-hero
 // Each banner is 1900x380 (950x190 at 2x, 5:1, the same shape as the home page carousel), within the marketplace
 // banner rules (ratio 5-12, width <= 2000, < 1 MB).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -113,26 +114,32 @@ const SPONSOR = {
 };
 
 // The home page carousel: a larger card (1900x380, 5:1) with a photo on the right. Uses the illustrative room images in public/demo.
+// The artwork is shrunk to about 360px wide on a phone, so the headline is as large as two lines allow.
 const HERO = [
-  ['pg-room.webp', 'Explore furnished stays in', 'Domlur', 'Well-located, move-in ready homes for professionals.'],
-  ['pg-room-blue.webp', 'Verified owners, zero brokerage in', 'Domlur', 'Find flats and PGs and talk to owners directly.'],
-  ['pg-room-ochre.webp', 'Co-living that feels like home in', 'Domlur', 'Meals, Wi-Fi and housekeeping, all included.'],
+  ['pg-room.webp', 'Explore furnished stays in', 'Domlur', 'Well-located, move-in ready homes for professionals.', { bg: '#fdeedc,#fff7ec', ink: '#1a1d23', sub: '#46506a', accent: '#c2410c', ring: '#f59e0b', cta: '#c2410c', ctaInk: '#fff' }],
+  ['pg-room-ochre.webp', 'Verified owners, zero brokerage in', 'Domlur', 'Find flats and PGs and talk to owners directly.', { bg: '#082b66,#0b3d91', ink: '#fff', sub: '#dbe6fb', accent: '#fdba74', ring: '#f59e0b', cta: '#fff', ctaInk: '#0b3d91' }],
+  ['pg-room-blue.webp', 'Co-living that feels like home in', 'Domlur', 'Meals, Wi-Fi and housekeeping, all included.', { bg: '#dff3ee,#f3fbf8', ink: '#10312b', sub: '#3d5a54', accent: '#0f766e', ring: '#14b8a6', cta: '#0f766e', ctaInk: '#fff' }],
 ];
-const publicDir = resolve(dirname(fileURLToPath(import.meta.url)), '../public/demo');
-function heroHtml([image, lead, accent, sub]) {
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const publicDir = `${root}/public/demo`;
+const inter = readFileSync(`${root}/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2`).toString('base64');
+function heroHtml([image, lead, accent, sub, c]) {
   const data = `data:image/webp;base64,${readFileSync(`${publicDir}/${image}`).toString('base64')}`;
   return `<!doctype html><meta charset="utf-8"><style>
+    @font-face{font-family:Inter;font-weight:100 900;src:url(data:font/woff2;base64,${inter}) format("woff2")}
     *{box-sizing:border-box;margin:0}
-    body{width:950px;height:190px;overflow:hidden;font-family:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-    .b{position:relative;width:950px;height:190px;background:linear-gradient(100deg,#fdeedc 0%,#fff6ea 55%,#fff 100%);overflow:hidden}
-    .ph{position:absolute;right:0;top:0;width:48%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(to right,transparent,#000 30%);mask-image:linear-gradient(to right,transparent,#000 30%)}
-    .txt{position:absolute;left:10%;top:46px;width:40%}
-    h1{font-size:30px;line-height:1.08;font-weight:800;letter-spacing:-.4px;color:#1a1d23}
-    h1 em{font-style:normal;color:#e8590c}
-    p{margin-top:6px;font-size:13px;color:#46506a}
-    .cta{display:inline-block;margin-top:12px;border:2px solid #e8590c;color:#e8590c;border-radius:8px;padding:6px 16px;font-weight:800;font-size:14px;background:#fff}
-    .tag{position:absolute;right:10px;bottom:6px;font-size:8px;letter-spacing:.5px;color:#fff;opacity:.85;text-transform:uppercase;text-shadow:0 1px 2px rgba(0,0,0,.5)}
-  </style><div class="b"><img class="ph" src="${data}" alt=""><div class="txt"><h1>${esc(lead)} <em>${esc(accent)}</em></h1><p>${esc(sub)}</p><span class="cta">View Offer →</span></div><div class="tag">Sample ad</div></div>`;
+    body{width:950px;height:190px;overflow:hidden;font-family:Inter,sans-serif;-webkit-font-smoothing:antialiased}
+    .b{position:relative;width:950px;height:190px;background:linear-gradient(100deg,${c.bg});overflow:hidden}
+    .ring,.ph{position:absolute;top:0;right:0;width:440px;height:190px;clip-path:ellipse(400px 250px at 400px 60px)}
+    .ring{right:9px;background:${c.ring}}
+    .ph{object-fit:cover}
+    .txt{position:absolute;left:36px;top:0;bottom:0;width:480px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+    h1{font-size:37px;line-height:1.08;font-weight:800;letter-spacing:-1.1px;color:${c.ink};text-wrap:balance}
+    h1 em{font-style:normal;color:${c.accent}}
+    p{margin-top:8px;font-size:15.5px;font-weight:500;color:${c.sub}}
+    .cta{margin-top:12px;background:${c.cta};color:${c.ctaInk};border-radius:99px;padding:8px 20px;font-weight:700;font-size:15px}
+    .tag{position:absolute;right:10px;bottom:8px;font-size:9px;font-weight:600;color:#fff;background:rgba(8,20,45,.72);border-radius:4px;padding:2px 6px}
+  </style><div class="b"><div class="ring"></div><img class="ph" src="${data}" alt=""><div class="txt"><h1>${esc(lead)} <em>${esc(accent)}</em></h1><p>${esc(sub)}</p><span class="cta">View offer →</span></div><div class="tag">Sample ad</div></div>`;
 }
 
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -157,9 +164,10 @@ function html(icon, [headline, sub, cta, from, to]) {
 
 const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome' });
 const page = await browser.newPage({ viewport: { width: 950, height: 190 }, deviceScaleFactor: 2 });
+const only = process.argv[2];
 let n = 0;
 const manifest = [];
-for (const [key, icon, banners] of SETS) {
+for (const [key, icon, banners] of only ? SETS.filter(([k]) => k === only) : SETS) {
   for (const [i, banner] of banners.entries()) {
     await page.setContent(html(icon, banner));
     await page.screenshot({ path: `${OUT}/${key}-${i + 1}.jpg`, type: 'jpeg', quality: 90, clip: { x: 0, y: 0, width: 950, height: 190 } });
@@ -167,13 +175,15 @@ for (const [key, icon, banners] of SETS) {
     n++;
   }
 }
-for (const [i, spec] of HERO.entries()) {
+for (const [i, spec] of (!only || only === 'home-hero' ? HERO : []).entries()) {
   await page.setViewportSize({ width: 950, height: 190 });
   await page.setContent(heroHtml(spec));
+  await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `${OUT}/home-hero-${i + 1}.jpg`, type: 'jpeg', quality: 90, clip: { x: 0, y: 0, width: 950, height: 190 } });
   manifest.push({ file: `home-hero-${i + 1}.jpg`, key: 'home-hero', placement: 'home_hero', advertiser: 'Sample Sponsor: Home Page', title: `${spec[1]} ${spec[2]}`, alt: `${spec[1]} ${spec[2]}. ${spec[3]} Sample ad.` });
   n++;
 }
 await browser.close();
-writeFileSync(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
+// A partial run leaves the full list alone; add new banners with a full run.
+if (!only) writeFileSync(`${OUT}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
 console.log(`${n} banners written to ${OUT}`);

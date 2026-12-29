@@ -39,7 +39,101 @@
   --color-brand-type-pg: #1f9d76;
   --color-brand-type-building: #c1440e;
 
-  --font-sans: "Inter", "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", "Roboto", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Entrances move, they never fade: half-transparent text would fail contrast while it animates. */
+@theme {
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.7s var(--ease-soft) both;
+  --animate-drift: drift 24s ease-in-out infinite alternate;
+  --animate-pop: pop 0.35s var(--ease-soft);
+  --animate-roll: roll 0.6s var(--ease-soft) both;
+  --animate-unfold: unfold 0.28s var(--ease-soft);
+  --animate-draw: draw 0.9s 0.5s var(--ease-soft) both;
+  --animate-fill: fill 6s linear both;
+  --animate-float: float 14s ease-in-out infinite alternate;
+  --animate-ring: ring 0.6s ease-in-out;
+  --animate-radar: radar 2.4s ease-out infinite;
+  --animate-sheen: sheen 9s ease-in-out infinite;
+
+  @keyframes rise { from { transform: translateY(18px); } to { transform: none; } }
+  @keyframes drift { from { transform: scale(1); } to { transform: scale(1.09); } }
+  @keyframes roll { from { transform: translateY(2.25rem); } to { transform: none; } }
+  @keyframes unfold { from { transform: scale(0.96, 0.8); } to { transform: none; } }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes fill { from { transform: scaleX(0); } to { transform: none; } }
+  @keyframes float { from { transform: none; } to { transform: translate(3rem, -2rem) scale(1.15); } }
+  @keyframes ring { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(-18deg); } 40%, 80% { transform: rotate(18deg); } }
+  /* Decorative marks only (no text), so these two may fade. */
+  @keyframes radar { from { transform: scale(0.4); opacity: 1; } 70%, to { transform: scale(1.5); opacity: 0; } }
+  @keyframes sheen { 0%, 45% { transform: translateX(-100%); } 85%, 100% { transform: translateX(400%); } }
+  @keyframes pop { 0% { transform: scale(0.7); } 55% { transform: scale(1.25); } 100% { transform: scale(1); } }
+}
+
+/* Sections glide into place as they scroll into view. Browsers without scroll-driven animation simply show them. */
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+}
+
+/* A <dialog> that glides up when it opens and back down when it closes. */
+@utility dialog-motion {
+  transform: translateY(2rem) scale(0.98);
+  opacity: 0;
+  transition: transform 0.35s var(--ease-soft), opacity 0.2s, overlay 0.35s allow-discrete, display 0.35s allow-discrete;
+  &::backdrop { opacity: 0; transition: opacity 0.25s, overlay 0.35s allow-discrete, display 0.35s allow-discrete; }
+  &[open] {
+    transform: none;
+    opacity: 1;
+    @starting-style { transform: translateY(2rem) scale(0.98); opacity: 0; }
+    &::backdrop {
+      opacity: 1;
+      @starting-style { opacity: 0; }
+    }
+  }
+}
+
+/* A <details> whose answer unrolls. Browsers without ::details-content open it at once. */
+@utility details-motion {
+  interpolate-size: allow-keywords;
+  &::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 0.3s var(--ease-soft), content-visibility 0.3s allow-discrete;
+  }
+  &[open]::details-content { height: auto; }
+}
+
+/* Links in the slim top bar: the underline grows from the left. */
+@utility topbar-link {
+  position: relative;
+  padding-block: 0.25rem;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--color-brand-amber-bright);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.3s var(--ease-soft);
+  }
+  &:hover::after, &:focus-visible::after { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 body {

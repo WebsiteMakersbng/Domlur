@@ -4,6 +4,7 @@ import { RequireAuth, RequirePermission, RequireRole } from '@/routes/RequireAut
 import { RequireTechAuth } from '@/routes/RequireTechAuth';
 import { ROLES } from '@/types/models';
 import { Home } from '@/pages/public/Home';
+import { AboutDomlur } from '@/pages/public/AboutDomlur';
 import { PropertyResults } from '@/pages/public/PropertyResults';
 import { ListingDetail } from '@/pages/public/ListingDetail';
 import { Login } from '@/pages/public/Login';
@@ -88,6 +89,7 @@ function App() {
 
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="about/:section?" element={<AboutDomlur />} />
         <Route path="browse" element={<PropertyResults />} />
         <Route path="listings" element={<PropertyResults />} />
         <Route path="listings/:id" element={<ListingDetail />} />
